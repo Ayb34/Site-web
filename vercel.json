@@ -124,6 +124,11 @@
       "source": "/blindtest",
       "destination": "/?utm_source=tiktok&utm_medium=bio&utm_campaign=blindtest",
       "permanent": false
+    },
+    {
+      "source": "/test",
+      "destination": "/?utm_source=video&utm_medium=reel&utm_campaign=test_fatiha#test",
+      "permanent": false
     }
   ]
 }
