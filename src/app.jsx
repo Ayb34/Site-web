@@ -72,6 +72,9 @@ try {
     appId: "1:163564732732:web:8e5e4be344683a0822de39",
   });
   window._auth = firebase.auth();
+  /* E-mails Firebase (mot de passe oublié…) en français : sans ça, le
+     modèle par défaut partait en anglais (« Reset your password… »). */
+  window._auth.languageCode = 'fr';
   window._db = firebase.firestore();
 } catch (e) { console.warn('Firebase non configuré:', e.message); }
 
