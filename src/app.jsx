@@ -480,6 +480,29 @@ const HM_QUOTA_KEY = 'hm_quota_v1';
 const HM_TRIAL_KEY = 'hm_trial_v1';
 const HM_WELCOME_KEY = 'hm_trial_welcome_v1';
 
+/* ── Goûter, puis mur (site, 01/12/2026, choix d'Ayoub) ──
+   Fin de « 1 partie par jour » sur le site : 3 manches de Blind Test et
+   3 questions de Quiz pour goûter, une fois, puis le mur tombe en pleine
+   partie, au moment où l'envie est la plus forte, avec l'essai 7 jours.
+   Raison : 0,77 % des inscrits payaient ; la partie quotidienne offerte
+   suffisait à la plupart et retirait toute raison de payer.
+   Comprendre : Al-Fâtiha reste libre (sourate de la prière), Al-Ikhlâs passe
+   Pro. Le verset du jour reste libre. L'app (HM_NATIVE) garde son régime. */
+const HM_TASTE = !HM_NATIVE;
+const HM_TASTE_MAX = { bt: 3, quiz: 3 };
+const HM_TASTE_KEY = 'hm_taste_v1';
+function hmTasteUsed(kind) {
+  try { return (JSON.parse(localStorage.getItem(HM_TASTE_KEY)) || {})[kind] || 0; } catch (e) { return 0; }
+}
+function hmTasteTake(kind) {
+  try {
+    const t = JSON.parse(localStorage.getItem(HM_TASTE_KEY)) || {};
+    t[kind] = (t[kind] || 0) + 1;
+    localStorage.setItem(HM_TASTE_KEY, JSON.stringify(t));
+  } catch (e) {}
+}
+function hmTasteOver(kind) { return HM_TASTE && hmTasteUsed(kind) >= HM_TASTE_MAX[kind]; }
+
 function hmToday() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -735,7 +758,7 @@ function GuestGateModal({ onClose, context = 'default' }) {
 
      Ce que la modale promet est ce que le compte gratuit donne vraiment :
      une partie offerte chaque jour, Al-Fâtiha et Al-Ikhlâs, la progression gardée. */
-  const FEATS = [HM_NATIVE ? '✓ Gratuit' : '✓ Gratuit, sans carte bancaire', '✓ 1 partie offerte chaque jour', '✓ Al-Fâtiha et Al-Ikhlâs en entier', '✓ Ta progression sauvegardée'];
+  const FEATS = [HM_NATIVE ? '✓ Gratuit' : '✓ Gratuit, sans carte bancaire', HM_TASTE ? '✓ Al-Fâtiha en entier, mot à mot' : '✓ 1 partie offerte chaque jour', HM_TASTE ? '✓ Le verset du jour, chaque jour' : '✓ Al-Fâtiha et Al-Ikhlâs en entier', '✓ Ta progression sauvegardée'];
   const GATE_COPY = {
     default: {
       emoji: '🎯',
@@ -1009,6 +1032,16 @@ const PRO_GATE_COPY = {
     title: 'Ta partie du jour est faite',
     body: function (t) { return <>Elle revient dans <strong style={{ color: '#c8a727' }}>{t}</strong>.<br />Ou continue maintenant, sans attendre.</>; },
   },
+  'taste-blindtest': {
+    icon: '✦',
+    title: 'La suite est dans Pro',
+    body: function () { return <>Tes manches offertes sont jouées.<br />Continue la partie : <strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+  },
+  'taste-quiz': {
+    icon: '✦',
+    title: 'La suite est dans Pro',
+    body: function () { return <>Tes questions offertes sont jouées.<br />Continue le quiz : <strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+  },
   'weekly': {
     icon: '✦',
     title: 'Cette sourate est pour plus tard',
@@ -1077,7 +1110,7 @@ function ProGateModal({ onClose, navigate, reason }) {
           </div>
           <button onClick={onClose}
             style={{ background:'none', border:'none', color:'rgba(240,237,230,0.32)', fontSize:13, cursor:'pointer', fontFamily:'Plus Jakarta Sans,sans-serif' }}>
-            Continuer en gratuit
+            {effective && effective.indexOf('taste') === 0 ? 'Plus tard' : 'Continuer en gratuit'}
           </button>
         </div>
       </div>
@@ -1243,7 +1276,7 @@ function AuthModal({ onClose, initialTab }) {
             modale ne disait que « Créer un compte » — un effort sans contrepartie. */}
         {tab === 'signup' && !checkoutIntent && !forgotMode && (
           <p style={{ textAlign: 'center', color: 'rgba(240,237,230,0.75)', fontSize: 13.5, lineHeight: 1.5, margin: '-12px 0 18px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
-            <strong style={{ color: '#e6c84a' }}>{HM_NATIVE ? 'Compte gratuit' : 'Gratuit, sans carte bancaire'}</strong><br />1 partie offerte chaque jour · ta progression gardée
+            <strong style={{ color: '#e6c84a' }}>{HM_NATIVE ? 'Compte gratuit' : 'Gratuit, sans carte bancaire'}</strong><br />{HM_TASTE ? 'Al-Fâtiha offerte' : '1 partie offerte chaque jour'} · ta progression gardée
           </p>
         )}
         {checkoutIntent && !forgotMode && (
@@ -1442,7 +1475,7 @@ function SubscriptionPage({ navigate }) {
             Créer mon compte gratuit →
           </button>
           <p style={{ fontSize: 12.5, color: 'rgba(240,237,230,0.4)', margin: '0 0 24px' }}>
-            Gratuit, sans carte bancaire. 1 partie offerte chaque jour.<br />
+            Gratuit, sans carte bancaire. {HM_TASTE ? 'Al-Fâtiha offerte en entier.' : '1 partie offerte chaque jour.'}<br />
             Déjà un compte&nbsp;? Ce même bouton te connecte.
           </p>
 
@@ -2539,7 +2572,7 @@ function FeatureCards({ navigate }) {
       title: 'Blind Test Coran',
       hook: 'Reconnais à l\'oreille ce que tu n\'arrives pas à retenir par cœur.',
       desc: 'Sourates, récitateurs, thèmes — un format addictif qui grave les versets dans ta mémoire sans effort.',
-      free: 'Une partie par jour · tous niveaux',
+      free: HM_TASTE ? '3 manches offertes pour goûter' : 'Une partie par jour · tous niveaux',
       pro: '114 sourates · Tous niveaux · Illimité',
       accent: { from:'rgba(30,22,4,0.97)', to:'rgba(8,6,1,0.99)', border:'rgba(200,167,39,0.32)', glow:'rgba(200,167,39,0.16)', line:'#c8a727' },
       page: 'blind-test',
@@ -2549,7 +2582,7 @@ function FeatureCards({ navigate }) {
       title: 'Quiz Islamiques',
       hook: 'Teste tes connaissances. Surprends-toi toi-même.',
       desc: '740 questions sur 8 thèmes — Coran, prophètes ﷺ, histoire, jurisprudence. Trois niveaux, et un mode Mélange qui pioche partout.',
-      free: 'Une partie par jour · tous niveaux',
+      free: HM_TASTE ? '3 questions offertes pour goûter' : 'Une partie par jour · tous niveaux',
       pro: 'Tous niveaux · Toutes catégories · Illimité',
       accent: { from:'rgba(6,22,13,0.97)', to:'rgba(2,8,4,0.99)', border:'rgba(100,180,130,0.28)', glow:'rgba(100,180,130,0.12)', line:'#4ade80' },
       page: 'quiz',
@@ -2559,7 +2592,7 @@ function FeatureCards({ navigate }) {
       title: 'Comprends le Coran',
       hook: 'Tu pries en arabe depuis des années — sans vraiment comprendre les mots.',
       desc: "Apprends le Coran mot à mot. Le Juz 'Amma seul te donne plus de la moitié des mots du Coran — ils reviennent partout. Écoute, comprends, joue, et un jour tu comprends ta prière.",
-      free: 'Al-Fâtiha et Al-Ikhlâs offertes · écoute de tout le Juz \'Amma',
+      free: HM_TASTE ? 'Al-Fâtiha offerte · écoute de tout le Juz \'Amma' : 'Al-Fâtiha et Al-Ikhlâs offertes · écoute de tout le Juz \'Amma',
       pro: "Le Juz 'Amma complet — 38 sourates, 571 versets",
       accent: { from:'rgba(30,22,4,0.97)', to:'rgba(8,6,1,0.99)', border:'rgba(200,167,39,0.32)', glow:'rgba(200,167,39,0.16)', line:'#c8a727' },
       page: 'comprendre',
@@ -2698,9 +2731,9 @@ function ComparisonTable({ navigate }) {
   const { user, isPro, openAuth, openQuickCheckout } = useAuth();
   const freeItems = [
   { text: 'Tous les niveaux, tous les thèmes', ok: true },
-  { text: 'Une partie de Quiz par jour', ok: true },
-  { text: 'Une partie de Blind Test par jour', ok: true },
-  { text: 'Al-Fâtiha et Al-Ikhlâs, mot à mot', ok: true },
+  { text: HM_TASTE ? '3 questions de Quiz pour goûter' : 'Une partie de Quiz par jour', ok: true },
+  { text: HM_TASTE ? '3 manches de Blind Test pour goûter' : 'Une partie de Blind Test par jour', ok: true },
+  { text: HM_TASTE ? 'Al-Fâtiha et le verset du jour, mot à mot' : 'Al-Fâtiha et Al-Ikhlâs, mot à mot', ok: true },
   { text: 'Écoute et mot-à-mot des 38 sourates', ok: true },
   { text: '🔒 Quiz illimités tous niveaux', ok: false },
   { text: '🔒 Blind Test sans limite', ok: false },
@@ -3051,7 +3084,7 @@ function FaqSection() {
   const faqs = [
     {
       q: 'Est-ce vraiment gratuit ? Sans carte bancaire ?',
-      a: 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha et Al-Ikhlâs à jouer sans limite, l’écoute et le mot-à-mot de toutes les sourates, et une partie de Quiz et une de Blind Test chaque jour. Et si le Pro ne te convient pas, tu es remboursé sous 14 jours. Tu passes à Pro seulement si tu veux tout, sans limite.'
+      a: HM_TASTE ? 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha à jouer sans limite, le verset du jour, l’écoute et le mot-à-mot de toutes les sourates, et quelques manches de Quiz et de Blind Test pour goûter. Pro se teste 7 jours gratuitement, et si tu restes mais que ça ne te convient pas, tu es remboursé sous 14 jours.' : 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha et Al-Ikhlâs à jouer sans limite, l’écoute et le mot-à-mot de toutes les sourates, et une partie de Quiz et une de Blind Test chaque jour. Et si le Pro ne te convient pas, tu es remboursé sous 14 jours. Tu passes à Pro seulement si tu veux tout, sans limite.'
     },
     {
       q: 'Je ne suis pas bon(ne) en islam — c\'est fait pour moi ?',
@@ -3289,7 +3322,7 @@ function StartPage({ navigate }) {
       icon: '📖', tag: 'NOUVEAU', tagColor: '#c8a727', tagRgb: '200,167,39',
       title: 'Comprends le Coran',
       desc: 'Apprends le Coran mot à mot, verset par verset, avec audio et phonétique. Quelques dizaines de mots suffisent à saisir une grande partie du Coran — comprends enfin ce que tu récites dans ta prière.',
-      free: ['Al-Fâtiha et Al-Ikhlâs en entier', 'Écoute et mot-à-mot de toutes les sourates'],
+      free: [HM_TASTE ? 'Al-Fâtiha en entier' : 'Al-Fâtiha et Al-Ikhlâs en entier', 'Écoute et mot-à-mot de toutes les sourates'],
       pro: ["Le Juz 'Amma en entier — 38 sourates, 571 versets", 'Nouvelles sourates régulièrement', 'Suivi de progression complet'],
       cta: '📖 Essayer Comprendre le Coran', page: 'comprendre',
     },
@@ -3297,7 +3330,7 @@ function StartPage({ navigate }) {
       icon: '🎵', tag: 'POPULAIRE', tagColor: '#4ade80', tagRgb: '74,222,128',
       title: 'Blind Test Coran',
       desc: 'Reconnais les sourates à l\'oreille. Un format addictif qui grave les versets dans ta mémoire — sans effort, en jouant.',
-      free: ['Une partie par jour', 'Les 3 niveaux, les 114 sourates', 'Score en temps réel'],
+      free: [HM_TASTE ? '3 manches pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 114 sourates', 'Score en temps réel'],
       pro: ['Parties illimitées', 'Enchaîne les niveaux sans attendre'],
       cta: '🎵 Essayer le Blind Test', page: 'blind-test',
     },
@@ -3305,7 +3338,7 @@ function StartPage({ navigate }) {
       icon: '🧠', tag: 'ENRICHISSANT', tagColor: '#4ade80', tagRgb: '74,222,128',
       title: 'Quiz Islamiques',
       desc: '740 questions sur 8 thèmes — dont une catégorie Coran entière. Trois niveaux, et un mode Mélange qui ne repose jamais deux fois la même question.',
-      free: ['Une partie par jour', 'Les 3 niveaux, les 8 thèmes', 'Score sauvegardé'],
+      free: [HM_TASTE ? '3 questions pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 8 thèmes', 'Score sauvegardé'],
       pro: ['Quiz illimités', '740 questions sans attendre le lendemain'],
       cta: '🧠 Essayer le Quiz', page: 'quiz',
     },
@@ -3390,7 +3423,7 @@ function StartPage({ navigate }) {
             ) : (
               <>
                 <p style={{ marginTop:4, fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:13, color:'rgba(240,237,230,0.4)', textAlign:'center', lineHeight:1.6 }}>
-                  100% gratuit · sans carte · 1 partie offerte chaque jour
+                  {HM_TASTE ? 'Compte gratuit · sans carte · Al-Fâtiha offerte' : '100% gratuit · sans carte · 1 partie offerte chaque jour'}
                 </p>
                 <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12.5, color:'rgba(240,237,230,0.3)', textAlign:'center' }}>
                   Déjà un compte ? <span onClick={openAuth} style={{ color:'#c8a727', cursor:'pointer', textDecoration:'underline' }}>Se connecter</span>
@@ -3797,7 +3830,7 @@ function BlindTestPage({ navigate }) {
      trois niveaux. Les comptes d'avant la refonte gardent leur Débutant
      illimité : c'est ce qu'ils avaient, on ne le leur reprend pas. */
   const btLegacyFree = legacy && difficulty === 'debutant';
-  const btQuotaSpent = !isPro && !btLegacyFree && hmQuotaUsed('blindtest') >= 1;
+  const btQuotaSpent = !isPro && !btLegacyFree && (HM_TASTE ? hmTasteOver('bt') : hmQuotaUsed('blindtest') >= 1);
 
   const SESSION_SIZE = 10;
   const NEXT_DIFF = { debutant: 'amateur', amateur: 'avance', avance: null };
@@ -3866,6 +3899,7 @@ function BlindTestPage({ navigate }) {
   function answer(choice) {
     if (state !== 'playing') return;
     if (!user) hmAppTrialTake('bt');
+    if (HM_TASTE && !isPro && !btLegacyFree) hmTasteTake('bt');
     const correct = choice.n === question.surah.n;
     setChosen(choice.n);
     setState('answered');
@@ -3883,6 +3917,8 @@ function BlindTestPage({ navigate }) {
       setShowGuestGate(true);
       return;
     }
+    // Site : manches offertes jouées → le mur, en pleine partie.
+    if (HM_TASTE && !isPro && !btLegacyFree && hmTasteOver('bt')) { setShowProGate(true); return; }
     // Session complète → on laisse vivre la victoire, puis upsell Pro au pic
     if (sessionCount + 1 >= SESSION_SIZE) {
       const finalOk = Math.min(sessionOk, SESSION_SIZE); // already updated by answer()
@@ -3924,7 +3960,7 @@ function BlindTestPage({ navigate }) {
     const next = NEXT_DIFF[difficulty];
     /* Le niveau suivant n'est jamais du Débutant : le régime hérité ne
        s'applique pas, la partie est décomptée. */
-    if (!isPro && hmQuotaUsed('blindtest') >= 1) { setShowProGate(true); return; }
+    if (!isPro && (HM_TASTE ? hmTasteOver('bt') : hmQuotaUsed('blindtest') >= 1)) { setShowProGate(true); return; }
     if (!isPro) hmQuotaTake('blindtest');
     if (trialing && user) hmTrialRecord(user.uid, 'bt');
     setDifficulty(next);
@@ -3960,7 +3996,7 @@ function BlindTestPage({ navigate }) {
   return (
     <div className="fade-up" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: HM_APPUI ? '6px 18px 40px' : '90px 20px 80px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
 
-      {showProGate && <ProGateModal reason={btQuotaSpent ? 'quota-blindtest' : null} onClose={function(){ setShowProGate(false); }} navigate={navigate} />}
+      {showProGate && <ProGateModal reason={btQuotaSpent ? (HM_TASTE ? 'taste-blindtest' : 'quota-blindtest') : null} onClose={function(){ setShowProGate(false); }} navigate={navigate} />}
       {showGuestGate && <GuestGateModal context="blindtest" onClose={function(){ setShowGuestGate(false); }} />}
 
       {/* ── Bouton Retour ── */}
@@ -4087,7 +4123,7 @@ function BlindTestPage({ navigate }) {
               <p style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>
                 {isPro
                   ? '✦ Session illimitée · Accès Pro complet'
-                  : '1 partie gratuite par jour · Pro : parties illimitées'}
+                  : (HM_TASTE ? '3 manches offertes · Pro : parties illimitées' : '1 partie gratuite par jour · Pro : parties illimitées')}
               </p>
             )}
           </div>
@@ -4268,7 +4304,7 @@ function QuizPage({ navigate }) {
   const { user, openAuth, isPro, legacy, trialing } = useAuth();
   /* Une partie par jour, tous niveaux. Avant, le Débutant était illimité et le
      reste invisible : personne ne touchait le mur, donc personne ne payait. */
-  const quizQuotaSpent = !isPro && hmQuotaUsed('quiz') >= 1;
+  const quizQuotaSpent = !isPro && (HM_TASTE ? hmTasteOver('quiz') : hmQuotaUsed('quiz') >= 1);
 
   React.useEffect(() => {
     fetch('./questions.json').then(r => r.json()).then(raw => {
@@ -4332,7 +4368,7 @@ function QuizPage({ navigate }) {
         ) : (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)', borderRadius: 12, padding: '8px 18px' }}>
             <span style={{ fontSize: 13 }}>🌱</span>
-            <span style={{ color: 'rgba(74,222,128,0.85)', fontSize: 12, fontWeight: 700 }}>Gratuit : 1 partie par jour, tous niveaux</span>
+            <span style={{ color: 'rgba(74,222,128,0.85)', fontSize: 12, fontWeight: 700 }}>{HM_TASTE ? '3 questions offertes pour goûter' : 'Gratuit : 1 partie par jour, tous niveaux'}</span>
             <span style={{ color: 'rgba(255,255,255,0.2)', fontSize: 12 }}>·</span>
             <span style={{ color: 'rgba(200,167,39,0.7)', fontSize: 12, fontWeight: 700 }}>Pro : illimité</span>
           </div>
@@ -4428,7 +4464,7 @@ function QuizPage({ navigate }) {
     </div>
     )}
       {/* ── Level modal — outside fade-up to avoid transform breaking position:fixed ── */}
-      {showProGate && <ProGateModal reason={quizQuotaSpent ? 'quota-quiz' : null} onClose={function(){ setShowProGate(false); setLevelModal(null); }} navigate={navigate} />}
+      {showProGate && <ProGateModal reason={quizQuotaSpent ? (HM_TASTE ? 'taste-quiz' : 'quota-quiz') : null} onClose={function(){ setShowProGate(false); setLevelModal(null); }} navigate={navigate} />}
       {levelModal && cats && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setLevelModal(null)}>
           <div style={{ background: 'linear-gradient(160deg,#0d1f13 0%,#060f08 100%)', border: `1.5px solid ${levelModal.cat.color}44`, borderRadius: 24, padding: '36px 28px', maxWidth: 420, width: '100%' }} onClick={e => e.stopPropagation()}>
@@ -4460,7 +4496,7 @@ function QuizPage({ navigate }) {
                     <div style={{ width: 40, height: 40, borderRadius: 10, background: `${lv.color}18`, border: `1px solid ${lv.color}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>{locked ? '⏳' : lv.icon}</div>
                     <div style={{ flex: 1 }}>
                       <div style={{ color: locked ? 'rgba(255,255,255,0.4)' : lv.color, fontWeight: 800, fontSize: 15, marginBottom: 2 }}>{lv.label}</div>
-                      <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 12 }}>{locked ? 'Ta partie du jour est faite — revient dans ' + hmQuotaResetIn() : lv.desc + ' · 10 questions'}</div>
+                      <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 12 }}>{locked ? (HM_TASTE ? 'Questions offertes jouées · continue avec Pro' : 'Ta partie du jour est faite — revient dans ' + hmQuotaResetIn()) : lv.desc + ' · 10 questions'}</div>
                     </div>
                     {locked
                       ? <span style={{ fontSize: 11, fontWeight: 700, background: 'rgba(200,167,39,0.1)', border: '1px solid rgba(200,167,39,0.25)', borderRadius: 8, padding: '3px 8px', color: 'rgba(200,167,39,0.7)', flexShrink: 0 }}>Demain</span>
@@ -4475,7 +4511,7 @@ function QuizPage({ navigate }) {
                 );
               })}
             </div>
-            {!isPro && <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(200,167,39,0.5)', textAlign:'center', marginBottom:12 }}>1 partie gratuite par jour · illimité avec Pro</p>}
+            {!isPro && <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(200,167,39,0.5)', textAlign:'center', marginBottom:12 }}>{HM_TASTE ? '3 questions offertes · illimité avec Pro' : '1 partie gratuite par jour · illimité avec Pro'}</p>}
             <button onClick={() => setLevelModal(null)} style={{ display: 'block', width: '100%', background: 'none', border: 'none', color: 'rgba(255,255,255,0.28)', fontSize: 13, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans, sans-serif', paddingTop: 4 }}>Annuler</button>
           </div>
         </div>
@@ -4576,6 +4612,10 @@ function QuizCategoryPage({ catKey, level, navigate }) {
       if (trialing && user) hmTrialRecord(user.uid, 'quiz');
       return true;
     }
+    if (HM_TASTE) {
+      if (hmTasteOver('quiz')) { setQuotaGate(true); return false; }
+      return true;
+    }
     if (hmQuotaUsed('quiz') >= 1) { setQuotaGate(true); return false; }
     hmQuotaTake('quiz');
     return true;
@@ -4632,6 +4672,7 @@ function QuizCategoryPage({ catKey, level, navigate }) {
   const pick = idx => {
     if (answered) return;
     if (!user) hmAppTrialTake('quiz');
+    if (HM_TASTE && !isPro && !quizFreeByLegacy) hmTasteTake('quiz');
     setChosen(idx);
     setAnswered(true);
     if (idx === questions[current].correct) setScore(s => s + 1);
@@ -4648,6 +4689,8 @@ function QuizCategoryPage({ catKey, level, navigate }) {
       setShowGuestGate(true);
       return;
     }
+    // Site : questions offertes jouées → le mur, en plein quiz.
+    if (HM_TASTE && !isPro && !quizFreeByLegacy && hmTasteOver('quiz') && current + 1 < questions.length) { setQuotaGate(true); return; }
     if (current + 1 >= questions.length) {
       const newScore = Math.min(score, questions.length);
       if (user) {
@@ -4674,7 +4717,7 @@ function QuizCategoryPage({ catKey, level, navigate }) {
      bloquer à la fin serait pire que de bloquer tout de suite. */
   if (quotaGate) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <ProGateModal reason="quota-quiz" navigate={navigate} onClose={function () { navigate('quiz'); }} />
+      <ProGateModal reason={HM_TASTE ? 'taste-quiz' : 'quota-quiz'} navigate={navigate} onClose={function () { navigate('quiz'); }} />
     </div>
   );
 
@@ -7672,6 +7715,7 @@ function cmpLoadData() {
       });
       cmpPhonMap = phon;
       cmpVocabSet = vocab;
+      if (HM_TASTE) d.surahs.forEach(function (s) { if (s.id === 'ikhlas') s.free = false; });
       cmpDataCache = d;
       return d;
     })
@@ -8644,7 +8688,7 @@ function CmpHub({ st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro
             <span style={{ fontSize: 20, color: GOLD }}>›</span>
           </button>
           <p style={{ fontSize: 13, color: 'rgba(240,237,230,0.55)', textAlign: 'center', margin: '16px 0 0', lineHeight: 1.6 }}>
-            Ton compte gratuit t'ouvre <strong style={{ color: '#f0ede6' }}>Al-Fâtiha et Al-Ikhlâs</strong> en entier et garde ta progression.{' '}
+            Ton compte gratuit t'ouvre <strong style={{ color: '#f0ede6' }}>{HM_TASTE ? 'Al-Fâtiha' : 'Al-Fâtiha et Al-Ikhlâs'}</strong> en entier et garde ta progression.{' '}
             <button onClick={onSignup} style={{ background: 'none', border: 'none', padding: 0, color: GOLD, fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>Créer mon compte</button>
           </p>
         </div>
@@ -9498,7 +9542,7 @@ function ComprendreSection({ navigate }) {
         <button onClick={function(){ if (navigate) navigate('comprendre'); }} style={{ padding: '16px 40px', borderRadius: 100, border: 'none', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', boxShadow: '0 8px 30px rgba(200,167,39,0.35)' }}>
           Comprends le Coran →
         </button>
-        <p style={{ fontSize: 12.5, color: 'rgba(240,237,230,0.4)', marginTop: 14, fontFamily: 'Plus Jakarta Sans,sans-serif' }}>Al-Fâtiha et Al-Ikhlâs gratuites · compte gratuit, sans carte</p>
+        <p style={{ fontSize: 12.5, color: 'rgba(240,237,230,0.4)', marginTop: 14, fontFamily: 'Plus Jakarta Sans,sans-serif' }}>{HM_TASTE ? 'Al-Fâtiha gratuite' : 'Al-Fâtiha et Al-Ikhlâs gratuites'} · compte gratuit, sans carte</p>
       </div>
     </section>
   );
@@ -9731,7 +9775,7 @@ function AppBlindIdle({ difficulty, setDifficulty, reciterId, setReciterId, onLa
       )}
 
       <button className="app-cta" style={{ marginTop: 18 }} disabled={!difficulty} onClick={onLaunch}>▶ Lancer la partie</button>
-      {!isPro && <p className="app-free">Gratuit : 1 partie par jour · illimité avec Pro</p>}
+      {!isPro && <p className="app-free">{HM_TASTE ? 'Gratuit : quelques manches pour goûter · illimité avec Pro' : 'Gratuit : 1 partie par jour · illimité avec Pro'}</p>}
     </div>
   );
 }
@@ -9771,7 +9815,7 @@ function AppQuizHome({ cats, scores, onPick, isPro, user, openAuth, navigate }) 
           </button>
         );
       })}
-      {!isPro && <p className="app-free">Gratuit : 1 partie par jour · illimité avec Pro</p>}
+      {!isPro && <p className="app-free">{HM_TASTE ? 'Gratuit : quelques manches pour goûter · illimité avec Pro' : 'Gratuit : 1 partie par jour · illimité avec Pro'}</p>}
       {!user && <p className="app-free"><button className="app-inline" onClick={function () { openAuth('signup'); }}>Crée ton compte gratuit</button> pour garder tes scores.</p>}
     </main>
   );

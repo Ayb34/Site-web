@@ -195,7 +195,7 @@ function emailBienvenueGratuit(prenom) {
      est un correspondant, pas un annonceur. */
   const lignes = [
     salut,
-    'Ton compte est prêt. Il est gratuit et le reste : chaque jour une partie de Quiz et une de Blind Test, Al-Fâtiha et Al-Ikhlâs en entier dans Comprendre, et l’écoute mot à mot de toutes les sourates. Ta progression est sauvegardée.',
+    'Ton compte est prêt. Il est gratuit et le reste : Al-Fâtiha en entier dans Comprendre, le verset du jour, l’écoute mot à mot de toutes les sourates, et quelques manches de Quiz et de Blind Test pour goûter. Ta progression est sauvegardée.',
     'Si tu ne sais pas par où commencer : Al-Fâtiha, mot à mot. Tu la récites dans chaque prière, et en quatre minutes tu vois enfin ce que chaque mot veut dire.',
     url,
     'Une question pour moi : qu’est-ce qui t’a amené sur le site ? Réponds simplement à cet e-mail, je lis tout.',
@@ -358,7 +358,7 @@ function emailBienvenueRattrapage(prenom) {
   const lignes = [
     salut,
     'Bārakallāhu fīk d’avoir rejoint Héritage Musulman. Chaque personne qui s’inscrit me donne un peu plus de force pour continuer ce projet.',
-    'Ton compte est gratuit et le reste : chaque jour une partie de Quiz et une de Blind Test, Al-Fâtiha et Al-Ikhlâs en entier dans Comprendre, et l’écoute mot à mot de toutes les sourates. Ta progression est sauvegardée.',
+    'Ton compte est gratuit et le reste : Al-Fâtiha en entier dans Comprendre, le verset du jour, l’écoute mot à mot de toutes les sourates, et quelques manches de Quiz et de Blind Test pour goûter. Ta progression est sauvegardée.',
     'Si tu ne sais pas par où commencer : Al-Fâtiha, mot à mot. Tu la récites dans chaque prière, et en quatre minutes tu vois ce que chaque mot veut dire.',
     urlCmp,
     '<b>Pourquoi tout n’est pas gratuit</b>',
@@ -536,7 +536,7 @@ function emailJumua(prenom, mots, semaine, urlStop) {
     progres,
     url,
     `Le Prophète ﷺ a dit : « ${h.t} » (${h.s})`,
-    'Le verset du jour, Al-Fâtiha, Al-Ikhlâs et une partie par jour de Quiz et de Blind Test restent gratuits. P.-S. : si tu veux comprendre toutes les sourates de ta prière, Héritage Pro les ouvre toutes.',
+    'Le verset du jour et Al-Fâtiha restent gratuits. P.-S. : si tu veux comprendre toutes les sourates de ta prière, Héritage Pro les ouvre toutes.',
     'Bon vendredi,\nAyoub\nHéritage Musulman',
   ];
   const para = (l) => l === url
@@ -635,8 +635,8 @@ function emailSequence(etape, prenom, mots, urlStop) {
       salut,
       'Al-Fâtiha, Al-Ikhlâs, Al-Falaq, An-Nâs, Al-Kawthar, Al-‘Asr… Ce sont les sourates que l’on récite le plus souvent dans la prière.',
       mots > 0
-        ? `Tu as déjà appris ${mots} mot${mots > 1 ? 's' : ''}. Al-Fâtiha et Al-Ikhlâs restent gratuites ; avec Héritage Pro, tu comprends aussi toutes les autres, mot à mot, et tu joues sans limite.`
-        : 'Al-Fâtiha et Al-Ikhlâs sont gratuites ; avec Héritage Pro, tu comprends aussi toutes les autres, mot à mot, et tu joues sans limite.',
+        ? `Tu as déjà appris ${mots} mot${mots > 1 ? 's' : ''}. Al-Fâtiha reste gratuite ; avec Héritage Pro, tu comprends aussi toutes les autres, mot à mot, et tu joues sans limite.`
+        : 'Al-Fâtiha est gratuite ; avec Héritage Pro, tu comprends aussi toutes les autres, mot à mot, et tu joues sans limite.',
       'Tu peux l’essayer gratuitement pendant 7 jours : 0 € aujourd’hui, un e-mail te prévient avant la fin, et tu résilies en 1 clic depuis ton profil si ça ne te convient pas.',
       url,
       'Le Prophète a dit : « Celui qui emprunte un chemin à la recherche d’une science, Allah lui facilite par cela un chemin vers le Paradis. » (Muslim 2699)',
