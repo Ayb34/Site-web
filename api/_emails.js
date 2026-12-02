@@ -478,7 +478,7 @@ ${lignes.map(para).join('\n')}
    Aucune fausse urgence, aucune remise : on rappelle ce qui a été commencé,
    on propose d'aider si quelque chose a coincé, et on le dit une seule fois.
    Le lien porte `reprendre=<plan>` : le site rouvre directement le paiement. */
-function emailRelancePaiement(prenom, plan) {
+function emailRelancePaiement(prenom, plan, essai) {
   const salut = prenom ? `As-salāmu ʿalaykum ${prenom},` : 'As-salāmu ʿalaykum,';
   const mensuel = plan === 'monthly';
   const url = SITE + '/?utm_source=email&utm_medium=lifecycle&utm_campaign=relance_paiement&reprendre='
@@ -488,11 +488,15 @@ function emailRelancePaiement(prenom, plan) {
     : '29,99 € pour un an, soit 2,50 € par mois';
   const lignes = [
     salut,
-    'Tu as commencé à t’abonner à Héritage Musulman, mais le paiement n’est pas allé jusqu’au bout.',
+    essai
+      ? 'Tu as commencé ton essai gratuit de 7 jours sur Héritage Musulman, mais il n’a pas démarré : la carte n’a pas été validée.'
+      : 'Tu as commencé à t’abonner à Héritage Musulman, mais le paiement n’est pas allé jusqu’au bout.',
     'Si quelque chose a coincé (carte refusée, page qui ne charge pas, Apple Pay…) ou si tu as une question sur l’abonnement, réponds simplement à cet e-mail : je te réponds moi-même.',
     'Et si tu veux reprendre là où tu en étais, ce lien rouvre directement le paiement :',
     url,
-    'Pour rappel : ' + prix + ', sans engagement, annulable à tout moment, et remboursé sous 14 jours si ça ne te convient pas.',
+    essai
+      ? 'Pour rappel : l’essai de 7 jours ne coûte rien aujourd’hui. Un e-mail te prévient 2 jours avant la fin, et tu peux résilier en 1 clic depuis ton profil : rien n’est prélevé. Si tu gardes Pro : ' + prix + ', sans engagement.'
+      : 'Pour rappel : ' + prix + ', sans engagement, annulable à tout moment, et remboursé sous 14 jours si ça ne te convient pas.',
     'C’est le seul rappel que tu recevras.',
     'Ayoub\nHéritage Musulman',
   ];
@@ -503,7 +507,7 @@ ${lignes.map((l) => l === url
     : `<p style="margin:0 0 14px;">${l.replace(/\n/g, '<br>')}</p>`).join('\n')}
 </body></html>`;
   return {
-    subject: 'Ton abonnement n’est pas allé au bout',
+    subject: essai ? 'Ton essai gratuit n’a pas démarré' : 'Ton abonnement n’est pas allé au bout',
     html,
     text: lignes.join('\n\n'),
     senderName: 'Ayoub · Héritage Musulman',

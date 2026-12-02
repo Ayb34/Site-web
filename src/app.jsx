@@ -7566,6 +7566,26 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
           <div style={{ padding: '10px 14px 0' }}><PromoCountdown light style={{ marginBottom: 0 }} /></div>
         )}
 
+        {/* Frise de l'essai (02/12/2026) : 5 pages de paiement ouvertes, 5 abandons à l'étape
+            carte. La peur, c'est « on va me prélever en douce » : on montre quand et comment. */}
+        {trialShown && (
+          <div style={{ margin: '12px 14px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(22,163,74,0.07)', border: '1px solid rgba(22,163,74,0.25)', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
+            {[
+              ['Aujourd’hui', '0 €, tout Héritage Pro débloqué'],
+              ['2 jours avant la fin', 'un e-mail te rappelle la date'],
+              ['Jour ' + PRO_TRIAL_DAYS, PRO_ANNUAL + ' pour l’année, seulement si tu gardes Pro'],
+            ].map(function (r, i) {
+              return (
+                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: i ? 7 : 0 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: '50%', marginTop: 4, flexShrink: 0, background: i === 0 ? '#16a34a' : '#fff', border: '2px solid #16a34a' }} />
+                  <span style={{ fontSize: 12.5, color: '#1a1a1a', lineHeight: 1.35 }}><b>{r[0]}</b> : {r[1]}</span>
+                </div>
+              );
+            })}
+            <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 700, marginTop: 9 }}>Résiliable en 1 clic depuis ton profil. Rien n’est prélevé si tu arrêtes avant.</div>
+          </div>
+        )}
+
         {/* Tabs méthode de paiement */}
         <div style={{ padding: '10px 14px 0', display: 'flex', gap: 8 }}>
           <button onClick={() => switchMethod('card')}
