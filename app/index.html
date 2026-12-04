@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Héritage Musulman</title>
+<!--
+  Lien unique des bios (04/12/2026) : /app?c=<source>.
+  iPhone / iPad → fiche App Store, avec la source en campagne Apple (ct),
+  visible dans App Store Connect › Analyses › Campagnes.
+  Android / ordinateur → le site (interface app sur mobile), source en UTM.
+-->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var c = (q.get('c') || 'bio').replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || 'bio';
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var url = ios
+    ? 'https://apps.apple.com/app/apple-store/id6838236820?pt=129852937&ct=' + c + '&mt=8'
+    : '/?utm_source=' + c + '&utm_medium=bio&utm_campaign=lien_app';
+  location.replace(url);
+})();
+</script>
+<style>body{margin:0;background:#0b1a14;color:#fff;font:15px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}a{color:#e8c860}</style>
+</head>
+<body><p>Ouverture… <a href="/">continuer vers le site</a></p></body>
+</html>
