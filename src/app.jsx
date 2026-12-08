@@ -487,9 +487,13 @@ const HM_WELCOME_KEY = 'hm_trial_welcome_v1';
    Raison : 0,77 % des inscrits payaient ; la partie quotidienne offerte
    suffisait à la plupart et retirait toute raison de payer.
    Comprendre : Al-Fâtiha reste libre (sourate de la prière), Al-Ikhlâs passe
-   Pro. Le verset du jour reste libre. L'app (HM_NATIVE) garde son régime. */
-const HM_TASTE = !HM_NATIVE;
-const HM_TASTE_MAX = { bt: 3, quiz: 3 };
+   Pro. Le verset du jour reste libre.
+   08/12/2026 (choix d'Ayoub) : même régime sur le site ET dans l'app, plus
+   strict : 2 manches / 2 questions, et seule Al-Fâtiha est ouverte (écoute,
+   sens et jeu) ; les autres sourates, découverte comprise, passent Pro. Le
+   verset du jour reste libre : c'est lui qui fait revenir. */
+const HM_TASTE = true;
+const HM_TASTE_MAX = { bt: 2, quiz: 2 };
 const HM_TASTE_KEY = 'hm_taste_v1';
 function hmTasteUsed(kind) {
   try { return (JSON.parse(localStorage.getItem(HM_TASTE_KEY)) || {})[kind] || 0; } catch (e) { return 0; }
@@ -991,27 +995,47 @@ const PRO_HADITHS = [
    fenêtre faisait quatre écrans. On garde l'essentiel : ce que ça débloque, en
    trois lignes, et un seul hadith. Les garanties restent dans le pied collant,
    à côté du bouton, là où on les cherche. */
+/* 08/12/2026 (Ayoub : « vends le résultat, pas le produit ») : la fenêtre ne
+   liste plus des fonctionnalités (parties illimitées, nombre de sourates) mais
+   ce que la personne saura faire. Le client type prie cinq fois par jour sans
+   comprendre : on lui montre sa prière, sourate par sourate, ouverte d'un coup.
+   Les jeux passent en bonus, sur une ligne. Toujours court (règle du 22/11). */
+const PRO_RESULTS = [
+  ['🤲', 'Tu sais ce que tu dis dans ta prière', 'Chaque mot des sourates que tu récites, avec son sens.'],
+  ['📖', 'Tu reconnais un mot du Coran sur deux', 'Les mots du Juz ‘Amma reviennent dans tout le Coran.'],
+  ['🔥', 'Tu progresses chaque jour, et tu le vois', 'Ta jauge monte à chaque verset compris.'],
+];
+const PRO_PRAYER_PATH = ['Al-Fâtiha', 'Al-Ikhlâs', 'Al-Falaq', 'An-Nâs', 'Al-Kawthar', 'Al-‘Asr'];
 function ProValue({ skipQuran }) {
   const f = 'Plus Jakarta Sans,sans-serif';
-  const items = [
-    'Comprends chaque mot de ta prière',
-    skipQuran ? 'Toutes les sourates du Juz ‘Amma, mot à mot' : 'Les 38 sourates du Juz ‘Amma, mot à mot',
-    'Quiz et Blind Test sans limite',
-  ];
   return (
     <div style={{ textAlign: 'left' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 9, margin: '4px 0 16px', padding: '0 4px' }}>
-        {items.map(function (t) {
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 11, margin: '4px 0 14px', padding: '0 2px' }}>
+        {PRO_RESULTS.map(function (r) {
           return (
-            <div key={t} style={{ display: 'flex', gap: 10, alignItems: 'center', fontFamily: f, fontSize: 14, fontWeight: 700, color: '#f0ede6' }}>
-              <span style={{ width: 20, height: 20, flexShrink: 0, borderRadius: '50%', background: 'rgba(74,222,128,0.16)', color: '#4ade80', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900 }}>✓</span>
-              {t}
+            <div key={r[1]} style={{ display: 'flex', gap: 11, alignItems: 'flex-start', fontFamily: f }}>
+              <span style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 9, background: 'rgba(200,167,39,0.12)', border: '1px solid rgba(200,167,39,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>{r[0]}</span>
+              <span>
+                <span style={{ display: 'block', fontSize: 14, fontWeight: 800, color: '#f0ede6', lineHeight: 1.3 }}>{r[1]}</span>
+                <span style={{ display: 'block', fontSize: 12, color: 'rgba(240,237,230,0.55)', lineHeight: 1.4, marginTop: 1 }}>{r[2]}</span>
+              </span>
             </div>
           );
         })}
       </div>
-      <figure style={{ margin: 0, padding: '11px 14px', borderRadius: 12, background: 'rgba(200,167,39,0.07)', borderLeft: '3px solid rgba(200,167,39,0.6)' }}>
-        <blockquote style={{ margin: 0, fontFamily: "'Cormorant Garamond', Georgia, serif", fontStyle: 'italic', fontSize: 15.5, lineHeight: 1.4, color: '#f7eecb' }}>« {PRO_HADITHS[0].t} »</blockquote>
+      {/* La prière, sourate par sourate : la Fâtiha déjà acquise, le reste à ouvrir. */}
+      <div style={{ padding: '11px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 10 }}>
+        <div style={{ fontFamily: f, fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(240,237,230,0.5)', marginBottom: 8 }}>Les sourates de ta prière</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} translate="no">
+          {PRO_PRAYER_PATH.map(function (n, i) {
+            const ok = i === 0;
+            return <span key={n} style={{ fontFamily: f, fontSize: 12, fontWeight: 800, padding: '5px 9px', borderRadius: 999, color: ok ? '#4ade80' : '#f0ede6', background: ok ? 'rgba(74,222,128,0.12)' : 'rgba(200,167,39,0.12)', border: '1px solid ' + (ok ? 'rgba(74,222,128,0.35)' : 'rgba(200,167,39,0.35)') }}>{ok ? '✓ ' : '🔓 '}{n}</span>;
+          })}
+        </div>
+      </div>
+      <p style={{ fontFamily: f, fontSize: 12, color: 'rgba(240,237,230,0.5)', margin: '0 2px 14px' }}>+ en bonus : Quiz et Blind Test sans limite (740 questions, 114 sourates)</p>
+      <figure style={{ margin: 0, padding: '10px 13px', borderRadius: 12, background: 'rgba(200,167,39,0.07)', borderLeft: '3px solid rgba(200,167,39,0.6)' }}>
+        <blockquote style={{ margin: 0, fontFamily: "'Cormorant Garamond', Georgia, serif", fontStyle: 'italic', fontSize: 15, lineHeight: 1.4, color: '#f7eecb' }}>« {PRO_HADITHS[0].t} »</blockquote>
         <figcaption style={{ fontFamily: f, fontSize: 10.5, fontWeight: 800, color: 'rgba(200,167,39,0.8)', marginTop: 4 }}>Prophète ﷺ — {PRO_HADITHS[0].s}</figcaption>
       </figure>
     </div>
@@ -1034,13 +1058,13 @@ const PRO_GATE_COPY = {
   },
   'taste-blindtest': {
     icon: '✦',
-    title: 'La suite est dans Pro',
-    body: function () { return <>Tes manches offertes sont jouées.<br />Continue la partie : <strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+    title: 'Et si tu comprenais ce que tu écoutes ?',
+    body: function () { return <>Tes manches offertes sont jouées. Avec Pro, tu continues sans limite, et tu comprends chaque mot des sourates de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
   },
   'taste-quiz': {
     icon: '✦',
-    title: 'La suite est dans Pro',
-    body: function () { return <>Tes questions offertes sont jouées.<br />Continue le quiz : <strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+    title: 'Va plus loin que le quiz',
+    body: function () { return <>Tes questions offertes sont jouées. Avec Pro, tu continues sans limite, et tu comprends enfin chaque mot de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
   },
   'weekly': {
     icon: '✦',
@@ -1094,9 +1118,10 @@ function ProGateModal({ onClose, navigate, reason }) {
           {/* Prix remonté au-dessus de l'argumentaire : c'est l'information que
               l'utilisateur cherche en premier. Deux plans côte à côte, pour que
               le premier chiffre lu ne soit pas 29,99 € seul. */}
-          <ProPlanPicker plan={plan} setPlan={setPlan} />
-
           <ProValue />
+
+          <div style={{ height: 14 }} />
+          <ProPlanPicker plan={plan} setPlan={setPlan} />
         </div>
 
         {/* Pied collant : prix et bouton restent visibles quel que soit le défilement. */}
@@ -1413,20 +1438,20 @@ function SubscriptionPage({ navigate }) {
      du jour est un bien meilleur premier pas qu'un formulaire de paiement. */
   if (!user) {
     const inclus = [
-      ['∞', 'Aucune limite quotidienne', 'Quiz et Blind Test autant que tu veux'],
-      ['📖', "Le Juz 'Amma complet", '38 sourates mot à mot, 571 versets, avec l\'audio'],
-      ['🔥', 'Tous les niveaux', 'Débutant, Amateur, Avancé — 740 questions'],
-      ['🎵', 'Les 114 sourates', 'Blind Test complet, tous les récitateurs'],
+      ['🤲', 'Tu comprends ce que tu dis dans ta prière', 'Al-Fâtiha, Al-Ikhlâs, Al-Falaq, An-Nâs… chaque mot avec son sens.'],
+      ['📖', 'Tu reconnais un mot du Coran sur deux', 'Les mots du Juz ‘Amma reviennent dans tout le Coran.'],
+      ['🔥', 'Tu vois ta progression chaque jour', 'Ta jauge monte à chaque verset compris.'],
+      ['✦', 'En bonus : Quiz et Blind Test sans limite', '740 questions, les 114 sourates.'],
     ];
     return (
       <div style={{ minHeight: '100vh', padding: '96px 20px 60px', background: 'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(200,167,39,0.08) 0%, transparent 70%)', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
         <div style={{ maxWidth: 520, margin: '0 auto', textAlign: 'center' }}>
 
           <h1 style={{ fontFamily: 'Cinzel, serif', fontSize: 30, fontWeight: 600, color: '#fff', margin: '0 0 12px', lineHeight: 1.25 }}>
-            Apprendre sans limite
+            Comprends enfin ce que tu récites
           </h1>
           <p style={{ color: 'rgba(240,237,230,0.55)', fontSize: 15.5, lineHeight: 1.6, margin: '0 0 30px' }}>
-            Tout Héritage Musulman, ouvert en permanence.
+            Cinq fois par jour, tu récites le Coran. Avec Pro, chaque mot a un sens.
           </p>
 
           {/* Le prix rapporté à la journée. Un abonnement annuel se compare mal
@@ -1441,12 +1466,9 @@ function SubscriptionPage({ navigate }) {
             <div style={{ fontSize: 13.5, color: 'rgba(240,237,230,0.5)', marginBottom: 14 }}>
               soit {PRO_EQ_MONTH}/mois — <strong style={{ color: '#e6c84a' }}>{PRO_PER_DAY} par jour</strong>
             </div>
-            <ProSavings />
-            {/* La comparaison est factuelle, pas moralisatrice : on met un chiffre
-                en face d'un autre et on laisse la personne conclure. */}
-            <p style={{ fontSize: 15.5, lineHeight: 1.65, color: 'rgba(240,237,230,0.6)', margin: '16px 0 0', fontStyle: 'italic', fontFamily: 'Cormorant Garamond, Georgia, serif' }}>
-              Huit centimes par jour. On dépense davantage sans y penser,
-              pour des choses dont il ne reste rien le lendemain.
+            {!HM_NATIVE && <ProSavings />}
+            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: '#4ade80', fontWeight: 700, margin: '14px 0 0' }}>
+              {PRO_TRIAL_DAYS} jours gratuits pour essayer · 0 € aujourd’hui
             </p>
           </div>
 
@@ -1475,7 +1497,7 @@ function SubscriptionPage({ navigate }) {
             Créer mon compte gratuit →
           </button>
           <p style={{ fontSize: 12.5, color: 'rgba(240,237,230,0.4)', margin: '0 0 24px' }}>
-            Gratuit, sans carte bancaire. {HM_TASTE ? 'Al-Fâtiha offerte en entier.' : '1 partie offerte chaque jour.'}<br />
+            {HM_NATIVE ? 'Compte gratuit.' : 'Gratuit, sans carte bancaire.'} Al-Fâtiha offerte en entier.<br />
             Déjà un compte&nbsp;? Ce même bouton te connecte.
           </p>
 
@@ -2572,7 +2594,7 @@ function FeatureCards({ navigate }) {
       title: 'Blind Test Coran',
       hook: 'Reconnais à l\'oreille ce que tu n\'arrives pas à retenir par cœur.',
       desc: 'Sourates, récitateurs, thèmes — un format addictif qui grave les versets dans ta mémoire sans effort.',
-      free: HM_TASTE ? '3 manches offertes pour goûter' : 'Une partie par jour · tous niveaux',
+      free: HM_TASTE ? '2 manches offertes pour goûter' : 'Une partie par jour · tous niveaux',
       pro: '114 sourates · Tous niveaux · Illimité',
       accent: { from:'rgba(30,22,4,0.97)', to:'rgba(8,6,1,0.99)', border:'rgba(200,167,39,0.32)', glow:'rgba(200,167,39,0.16)', line:'#c8a727' },
       page: 'blind-test',
@@ -2582,7 +2604,7 @@ function FeatureCards({ navigate }) {
       title: 'Quiz Islamiques',
       hook: 'Teste tes connaissances. Surprends-toi toi-même.',
       desc: '740 questions sur 8 thèmes — Coran, prophètes ﷺ, histoire, jurisprudence. Trois niveaux, et un mode Mélange qui pioche partout.',
-      free: HM_TASTE ? '3 questions offertes pour goûter' : 'Une partie par jour · tous niveaux',
+      free: HM_TASTE ? '2 questions offertes pour goûter' : 'Une partie par jour · tous niveaux',
       pro: 'Tous niveaux · Toutes catégories · Illimité',
       accent: { from:'rgba(6,22,13,0.97)', to:'rgba(2,8,4,0.99)', border:'rgba(100,180,130,0.28)', glow:'rgba(100,180,130,0.12)', line:'#4ade80' },
       page: 'quiz',
@@ -2592,7 +2614,7 @@ function FeatureCards({ navigate }) {
       title: 'Comprends le Coran',
       hook: 'Tu pries en arabe depuis des années — sans vraiment comprendre les mots.',
       desc: "Apprends le Coran mot à mot. Le Juz 'Amma seul te donne plus de la moitié des mots du Coran — ils reviennent partout. Écoute, comprends, joue, et un jour tu comprends ta prière.",
-      free: HM_TASTE ? 'Al-Fâtiha offerte · écoute de tout le Juz \'Amma' : 'Al-Fâtiha et Al-Ikhlâs offertes · écoute de tout le Juz \'Amma',
+      free: HM_TASTE ? 'Al-Fâtiha offerte · le verset du jour' : 'Al-Fâtiha et Al-Ikhlâs offertes · écoute de tout le Juz \'Amma',
       pro: "Le Juz 'Amma complet — 38 sourates, 571 versets",
       accent: { from:'rgba(30,22,4,0.97)', to:'rgba(8,6,1,0.99)', border:'rgba(200,167,39,0.32)', glow:'rgba(200,167,39,0.16)', line:'#c8a727' },
       page: 'comprendre',
@@ -2731,10 +2753,10 @@ function ComparisonTable({ navigate }) {
   const { user, isPro, openAuth, openQuickCheckout } = useAuth();
   const freeItems = [
   { text: 'Tous les niveaux, tous les thèmes', ok: true },
-  { text: HM_TASTE ? '3 questions de Quiz pour goûter' : 'Une partie de Quiz par jour', ok: true },
-  { text: HM_TASTE ? '3 manches de Blind Test pour goûter' : 'Une partie de Blind Test par jour', ok: true },
+  { text: HM_TASTE ? '2 questions de Quiz pour goûter' : 'Une partie de Quiz par jour', ok: true },
+  { text: HM_TASTE ? '2 manches de Blind Test pour goûter' : 'Une partie de Blind Test par jour', ok: true },
   { text: HM_TASTE ? 'Al-Fâtiha et le verset du jour, mot à mot' : 'Al-Fâtiha et Al-Ikhlâs, mot à mot', ok: true },
-  { text: 'Écoute et mot-à-mot des 38 sourates', ok: true },
+  { text: '🔒 Le sens de chaque mot des 38 sourates', ok: false },
   { text: '🔒 Quiz illimités tous niveaux', ok: false },
   { text: '🔒 Blind Test sans limite', ok: false },
   /* La progression passe au gratuit. La cacher supprimait le mécanisme même
@@ -3322,7 +3344,7 @@ function StartPage({ navigate }) {
       icon: '📖', tag: 'NOUVEAU', tagColor: '#c8a727', tagRgb: '200,167,39',
       title: 'Comprends le Coran',
       desc: 'Apprends le Coran mot à mot, verset par verset, avec audio et phonétique. Quelques dizaines de mots suffisent à saisir une grande partie du Coran — comprends enfin ce que tu récites dans ta prière.',
-      free: [HM_TASTE ? 'Al-Fâtiha en entier' : 'Al-Fâtiha et Al-Ikhlâs en entier', 'Écoute et mot-à-mot de toutes les sourates'],
+      free: [HM_TASTE ? 'Al-Fâtiha en entier' : 'Al-Fâtiha et Al-Ikhlâs en entier', 'Le verset du jour, chaque jour'],
       pro: ["Le Juz 'Amma en entier — 38 sourates, 571 versets", 'Nouvelles sourates régulièrement', 'Suivi de progression complet'],
       cta: '📖 Essayer Comprendre le Coran', page: 'comprendre',
     },
@@ -3330,7 +3352,7 @@ function StartPage({ navigate }) {
       icon: '🎵', tag: 'POPULAIRE', tagColor: '#4ade80', tagRgb: '74,222,128',
       title: 'Blind Test Coran',
       desc: 'Reconnais les sourates à l\'oreille. Un format addictif qui grave les versets dans ta mémoire — sans effort, en jouant.',
-      free: [HM_TASTE ? '3 manches pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 114 sourates', 'Score en temps réel'],
+      free: [HM_TASTE ? '2 manches pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 114 sourates', 'Score en temps réel'],
       pro: ['Parties illimitées', 'Enchaîne les niveaux sans attendre'],
       cta: '🎵 Essayer le Blind Test', page: 'blind-test',
     },
@@ -3338,7 +3360,7 @@ function StartPage({ navigate }) {
       icon: '🧠', tag: 'ENRICHISSANT', tagColor: '#4ade80', tagRgb: '74,222,128',
       title: 'Quiz Islamiques',
       desc: '740 questions sur 8 thèmes — dont une catégorie Coran entière. Trois niveaux, et un mode Mélange qui ne repose jamais deux fois la même question.',
-      free: [HM_TASTE ? '3 questions pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 8 thèmes', 'Score sauvegardé'],
+      free: [HM_TASTE ? '2 questions pour goûter' : 'Une partie par jour', 'Les 3 niveaux, les 8 thèmes', 'Score sauvegardé'],
       pro: ['Quiz illimités', '740 questions sans attendre le lendemain'],
       cta: '🧠 Essayer le Quiz', page: 'quiz',
     },
@@ -4123,7 +4145,7 @@ function BlindTestPage({ navigate }) {
               <p style={{ textAlign: 'center', marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>
                 {isPro
                   ? '✦ Session illimitée · Accès Pro complet'
-                  : (HM_TASTE ? '3 manches offertes · Pro : parties illimitées' : '1 partie gratuite par jour · Pro : parties illimitées')}
+                  : (HM_TASTE ? '2 manches offertes · Pro : parties illimitées' : '1 partie gratuite par jour · Pro : parties illimitées')}
               </p>
             )}
           </div>
@@ -4368,7 +4390,7 @@ function QuizPage({ navigate }) {
         ) : (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)', borderRadius: 12, padding: '8px 18px' }}>
             <span style={{ fontSize: 13 }}>🌱</span>
-            <span style={{ color: 'rgba(74,222,128,0.85)', fontSize: 12, fontWeight: 700 }}>{HM_TASTE ? '3 questions offertes pour goûter' : 'Gratuit : 1 partie par jour, tous niveaux'}</span>
+            <span style={{ color: 'rgba(74,222,128,0.85)', fontSize: 12, fontWeight: 700 }}>{HM_TASTE ? '2 questions offertes pour goûter' : 'Gratuit : 1 partie par jour, tous niveaux'}</span>
             <span style={{ color: 'rgba(255,255,255,0.2)', fontSize: 12 }}>·</span>
             <span style={{ color: 'rgba(200,167,39,0.7)', fontSize: 12, fontWeight: 700 }}>Pro : illimité</span>
           </div>
@@ -4511,7 +4533,7 @@ function QuizPage({ navigate }) {
                 );
               })}
             </div>
-            {!isPro && <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(200,167,39,0.5)', textAlign:'center', marginBottom:12 }}>{HM_TASTE ? '3 questions offertes · illimité avec Pro' : '1 partie gratuite par jour · illimité avec Pro'}</p>}
+            {!isPro && <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(200,167,39,0.5)', textAlign:'center', marginBottom:12 }}>{HM_TASTE ? '2 questions offertes · illimité avec Pro' : '1 partie gratuite par jour · illimité avec Pro'}</p>}
             <button onClick={() => setLevelModal(null)} style={{ display: 'block', width: '100%', background: 'none', border: 'none', color: 'rgba(255,255,255,0.28)', fontSize: 13, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans, sans-serif', paddingTop: 4 }}>Annuler</button>
           </div>
         </div>
@@ -7370,7 +7392,7 @@ function StickyUpgradeBanner({ navigate }) {
           </div>
           <div style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(255,255,255,0.6)', marginTop:2, whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:6, overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>
             {urgent
-              ? <span style={{ color:'rgba(255,255,255,0.72)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>Demain : 1 partie par jour</span>
+              ? <span style={{ color:'rgba(255,255,255,0.72)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>Demain : Al-Fâtiha seulement</span>
               : bilan
               ? <span style={{ color:'rgba(255,255,255,0.72)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>Déjà {bilan}</span>
               : <>
@@ -8489,8 +8511,11 @@ function ComprendrePage({ navigate }) {
 
   function openSourate(s) {
     const locked = !s.free && !isPro && s.id !== weeklyId;
-    // Contenu Pro : on laisse DÉCOUVRIR (audio + mot-à-mot) pour donner le goût.
-    // Le jeu reste réservé — le mur arrive une fois l'envie créée, pas avant.
+    /* 08/12/2026 : la découverte des sourates Pro (audio + sens de chaque mot)
+       n'est plus offerte. C'était exactement ce que les gens venaient chercher
+       — comprendre — et ils l'avaient sans payer. Al-Fâtiha et le verset du
+       jour restent libres pour goûter. */
+    if (locked) { setShowPro('cmp-sourate-' + s.id); return; }
     if (trialing && user && !s.free) hmTrialRecord(user.uid, 'surah', s.id);
     setSourate(s); setMode('discover');
   }
@@ -8641,8 +8666,9 @@ function CmpProModal({ onClose, quranPct, maxQuranPct, sourates, mastered, src }
         <p style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 11, color: 'rgba(240,237,230,0.4)', margin: '0 0 18px' }}>
           {lockedCount} sourates de plus · calculé sur les 77 878 mots du Coran
         </p>
-        <ProPlanPicker plan={plan} setPlan={setPlan} />
         <ProValue skipQuran />
+        <div style={{ height: 14 }} />
+        <ProPlanPicker plan={plan} setPlan={setPlan} />
         </div>
 
         {/* Pied collant : le bouton d'achat ne descend jamais sous l'écran. */}
