@@ -9627,11 +9627,51 @@ function hmAppScheduleDaily() {
   if (!pref.on) return window.HMNative.cancelDaily().then(function () { return false; }).catch(function () { return false; });
   const st = cmpLoad();
   const today = cmpTodayStr();
-  return window.HMNative.scheduleDaily({
-    hour: pref.hour, minute: 0,
-    streak: cmpLiveStreak(st),
-    doneToday: !!(st.daily && st.daily[today] != null),
+  const streak = cmpLiveStreak(st);
+  /* 09/12/2026 : le texte change chaque jour (vrai verset du jour, sa
+     traduction en accroche) et une invocation arrive le lundi soir. Les
+     données manquent (hors ligne) → on garde les textes fixes du pont. */
+  return Promise.all([
+    cmpLoadData().catch(function () { return null; }),
+    invLoadData().catch(function () { return null; }),
+  ]).then(function (r) {
+    return window.HMNative.scheduleDaily({
+      hour: pref.hour, minute: 0,
+      streak: streak,
+      doneToday: !!(st.daily && st.daily[today] != null),
+      bodies: hmNotifDailyBodies(r[0], streak),
+      invs: hmNotifInvs(r[1]),
+    });
   }).catch(function () { return false; });
+}
+function hmNotifDailyBodies(data, streak) {
+  if (!data) return null;
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const p = cmpDailyPick(data, hmDay(i));
+    const a = p && p.ayahs[0];
+    if (!a || !a.t) { out.push(null); continue; }
+    let t = a.t.replace(/\s+/g, ' ').trim();
+    if (t.length > 78) t = t.slice(0, 78).replace(/\s+\S*$/, '') + '…';
+    t = t.charAt(0).toUpperCase() + t.slice(1).replace(/[\s,;:]+$/, '');
+    const pre = streak >= 2 ? '🔥 ' + streak + ' jours · ' : '';
+    out.push(pre + '« ' + t + ' » ' + p.name + ', ' + a.words.length + ' mots à comprendre.');
+  }
+  return out;
+}
+/* Lundi soir : d'abord les invocations gratuites pas encore apprises, puis les
+   autres à tour de rôle (un gratuit y découvre ce que Pro ouvre, par la
+   situation, jamais par le verrou). */
+function hmNotifInvs(data) {
+  if (!data || !data.items) return null;
+  const learned = invLoad().learned;
+  const todo = data.items.filter(function (x) { return x.free && !learned[x.id]; });
+  const rest = data.items.filter(function (x) { return !x.free && !learned[x.id]; });
+  const wk = Math.floor(Date.now() / (7 * 86400000));
+  const seq = todo.concat(rest.length ? rest.slice(wk % rest.length).concat(rest.slice(0, wk % rest.length)) : []);
+  return seq.slice(0, 4).map(function (x) {
+    return { title: x.title, body: x.sit + (x.free ? '. Ce soir, apprends-la mot à mot.' : '. Une invocation du Coran, à apprendre mot à mot.'), route: 'invocations/' + x.id };
+  });
 }
 
 /* Styles de l'app, injectés seulement en mode app : le site n'en charge rien. */
