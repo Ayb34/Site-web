@@ -1066,6 +1066,11 @@ const PRO_GATE_COPY = {
     title: 'Va plus loin que le quiz',
     body: function () { return <>Tes questions offertes sont jouées. Avec Pro, tu continues sans limite, et tu comprends enfin chaque mot de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
   },
+  'invocations': {
+    icon: '🤲',
+    title: 'Une invocation pour chaque moment',
+    body: function () { return <>Les 25 invocations du Coran, avec leur histoire, la récitation mot à mot et la phonétique pour les apprendre par cœur. Et chaque mot des sourates de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+  },
   'weekly': {
     icon: '✦',
     title: 'Cette sourate est pour plus tard',
@@ -1135,7 +1140,7 @@ function ProGateModal({ onClose, navigate, reason }) {
           </div>
           <button onClick={onClose}
             style={{ background:'none', border:'none', color:'rgba(240,237,230,0.32)', fontSize:13, cursor:'pointer', fontFamily:'Plus Jakarta Sans,sans-serif' }}>
-            {effective && effective.indexOf('taste') === 0 ? 'Plus tard' : 'Continuer en gratuit'}
+            {effective && (effective.indexOf('taste') === 0 || effective === 'invocations') ? 'Plus tard' : 'Continuer en gratuit'}
           </button>
         </div>
       </div>
@@ -2194,8 +2199,8 @@ function Navbar({ navigate }) {
      130 inscrits) le présente explicitement : quelqu'un qui arrive en le
      cherchant doit le trouver. Promettre une fonctionnalité puis la cacher coûte
      plus cher que de l'afficher. */
-  const navLinks = ['Accueil', 'Comprendre', 'Blind test', 'Quiz', 'Studio'];
-  const pageMap = { 'Comprendre': 'comprendre', 'Blind test': 'blind-test', 'Quiz': 'quiz', 'Studio': 'studio' };
+  const navLinks = ['Accueil', 'Comprendre', 'Invocations', 'Blind test', 'Quiz', 'Studio'];
+  const pageMap = { 'Comprendre': 'comprendre', 'Invocations': 'invocations', 'Blind test': 'blind-test', 'Quiz': 'quiz', 'Studio': 'studio' };
 
   return (
     <nav style={{
@@ -9655,6 +9660,361 @@ if (HM_APPUI) {
 const APP_GOLD = '#e6c84a';
 const APP_F = 'Plus Jakarta Sans,sans-serif';
 
+/* ═══ Invocations du Coran (09/12/2026, choix d'Ayoub) ═══
+   Les vidéos « invocation » (Yûnus, Moussa, Ayyoub) sont celles qui
+   marchent le mieux : 160 k vues sur TikTok, 50 k sur Instagram. La personne
+   qui arrive de la vidéo doit retrouver exactement ce qu'elle vient
+   d'entendre, et pouvoir l'apprendre. D'où /#invocations/<id>.
+   - Seulement des invocations du Coran : arabe, translittération mot à mot
+     et minutage audio viennent de quran.com (scripts/build-invocations.mjs).
+     Aucun arabe écrit à la main.
+   - Les 3 des vidéos sont libres, sans compte. Les 22 autres = Pro : on
+     montre la situation et l'histoire, le texte reste flouté.
+   - « Je la connais » demande un compte (progression enregistrée). */
+const INV_DATA_URL = '/invocations.json';
+const INV_KEY = 'hm_inv_v1';
+let invDataCache = null;
+let invDataPromise = null;
+function invLoadData() {
+  if (invDataCache) return Promise.resolve(invDataCache);
+  if (!invDataPromise) {
+    invDataPromise = fetch(INV_DATA_URL).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (d) { invDataCache = d; return d; })
+      .catch(function (e) { invDataPromise = null; throw e; });
+  }
+  return invDataPromise;
+}
+function invLoad() {
+  try { const o = JSON.parse(localStorage.getItem(INV_KEY) || '{}'); return { learned: o.learned || {} }; } catch (e) { return { learned: {} }; }
+}
+function invSave(st, user) {
+  try { localStorage.setItem(INV_KEY, JSON.stringify(st)); } catch (e) {}
+  if (user && window._db) {
+    window._db.collection('users').doc(user.uid).set({ invocations: st }, { merge: true })
+      .catch(function (e) { console.warn('[invocations] sauvegarde refusée:', e && e.code); });
+  }
+}
+function invLearnedCount() { return Object.keys(invLoad().learned).length; }
+
+/* Lecture d'une invocation : seuls les mots de l'invocation, pris dans le
+   verset récité par Alafasy (début et fin au mot près). `onWord` reçoit
+   l'index du mot en cours pour le surligner. */
+function useInvAudio(item, onWord) {
+  const ref = React.useRef(null);
+  const st = React.useRef({ seg: 0, left: 0, on: false });
+  const [playing, setPlaying] = React.useState(false);
+  const wordCb = React.useRef(onWord);
+  wordCb.current = onWord;
+  React.useEffect(function () {
+    const a = typeof Audio !== 'undefined' ? new Audio() : null;
+    ref.current = a;
+    if (!a) return;
+    a.preload = 'auto';
+    function onMeta() {
+      const s = item.audio[st.current.seg];
+      if (s && Math.abs(a.currentTime * 1000 - s.a) > 300) { try { a.currentTime = s.a / 1000; } catch (e) {} }
+    }
+    function onTime() {
+      if (!st.current.on) return;
+      const i = st.current.seg;
+      const s = item.audio[i];
+      const ms = a.currentTime * 1000;
+      let w = -1;
+      item.words.forEach(function (x, k) { if (x.v === i && x.t && ms >= x.t[0] - 60 && ms < x.t[1]) w = k; });
+      if (w >= 0) wordCb.current(w);
+      if (ms >= s.b + 120) next();
+    }
+    function next() {
+      if (st.current.seg + 1 < item.audio.length) { st.current.seg += 1; start(); return; }
+      if (st.current.left > 1) { st.current.left -= 1; st.current.seg = 0; setTimeout(function () { if (st.current.on) start(); }, 900); try { a.pause(); } catch (e) {} return; }
+      stop();
+    }
+    function onEnd() { if (st.current.on) next(); }
+    a.addEventListener('loadedmetadata', onMeta);
+    a.addEventListener('timeupdate', onTime);
+    a.addEventListener('ended', onEnd);
+    st.current.start = start;
+    function start() {
+      const s = item.audio[st.current.seg];
+      const src = s.url + '#t=' + Math.max(0, s.a / 1000 - 0.05).toFixed(2);
+      try {
+        if (a.src.split('#')[0] !== s.url) a.src = src; else a.currentTime = Math.max(0, s.a / 1000 - 0.05);
+        const p = a.play(); if (p && p.catch) p.catch(function () { stop(); });
+      } catch (e) { stop(); }
+    }
+    return function () {
+      st.current.on = false;
+      a.removeEventListener('loadedmetadata', onMeta);
+      a.removeEventListener('timeupdate', onTime);
+      a.removeEventListener('ended', onEnd);
+      try { a.pause(); a.src = ''; } catch (e) {}
+    };
+  }, [item]);
+  function stop() {
+    st.current.on = false;
+    setPlaying(false);
+    wordCb.current(-1);
+    if (ref.current) { try { ref.current.pause(); } catch (e) {} }
+  }
+  function play(times) {
+    if (!ref.current) return;
+    if (st.current.on) { stop(); return; }
+    st.current.on = true; st.current.seg = 0; st.current.left = times || 1;
+    setPlaying(true);
+    st.current.start();
+  }
+  return { playing: playing, play: play, stop: stop };
+}
+
+function InvocationsPage({ navigate, invId }) {
+  const { user, isPro, openAuth } = useAuth();
+  const [data, setData] = React.useState(invDataCache);
+  const [err, setErr] = React.useState(false);
+  const [st, setSt] = React.useState(invLoad);
+  const [gate, setGate] = React.useState(false);
+  React.useEffect(function () {
+    let off = false;
+    invLoadData().then(function (d) { if (!off) setData(d); }).catch(function () { if (!off) setErr(true); });
+    return function () { off = true; };
+  }, []);
+  React.useEffect(function () { hmFunnel('vue', invId ? 'inv-' + invId : 'invocations'); }, [invId]);
+  // Synchro compte : les invocations apprises suivent la personne d'un appareil à l'autre.
+  React.useEffect(function () {
+    if (!user || !window._db) return;
+    let off = false;
+    window._db.collection('users').doc(user.uid).get().then(function (doc) {
+      if (off || !doc.exists) return;
+      const remote = doc.data().invocations;
+      if (!remote || !remote.learned) return;
+      setSt(function (local) {
+        const merged = { learned: Object.assign({}, remote.learned, local.learned) };
+        try { localStorage.setItem(INV_KEY, JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      });
+    }).catch(function () {});
+    return function () { off = true; };
+  }, [user]);
+
+  function setLearned(id, on) {
+    if (!user) { openAuth('signup'); return; }
+    const next = { learned: Object.assign({}, st.learned) };
+    if (on) next.learned[id] = Date.now(); else delete next.learned[id];
+    setSt(next);
+    invSave(next, user);
+    if (on) hmFunnel('inv_appris', id);
+  }
+
+  const shell = function (children) {
+    return (
+      <div style={{ minHeight: '100vh', background: HM_APPUI ? 'transparent' : 'radial-gradient(ellipse at 50% 0%, #0a1f12 0%, #050f09 45%, #03070a 100%)', fontFamily: "'Plus Jakarta Sans',sans-serif", paddingBottom: 70, color: '#f0ede6' }}>
+        <Navbar navigate={navigate} />
+        {children}
+        {gate && <ProGateModal reason="invocations" navigate={navigate} onClose={function () { setGate(false); }} />}
+      </div>
+    );
+  };
+
+  if (err) {
+    return shell(
+      <div style={{ maxWidth: 460, margin: '0 auto', padding: HM_APPUI ? '40px 24px 0' : '140px 24px 0', textAlign: 'center' }}>
+        <h2 style={{ fontFamily: 'Cinzel,serif', fontSize: 22, margin: '0 0 10px' }}>Contenu indisponible</h2>
+        <p style={{ fontSize: 14, color: 'rgba(240,237,230,0.55)', lineHeight: 1.7, marginBottom: 22 }}>Les invocations n'ont pas pu être chargées. Vérifie ta connexion et réessaie.</p>
+        <button onClick={function () { setErr(false); invLoadData().then(setData).catch(function () { setErr(true); }); }} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '13px 28px', borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>Réessayer</button>
+      </div>
+    );
+  }
+  if (!data) {
+    return shell(
+      <div style={{ padding: HM_APPUI ? '80px 0 0' : '160px 0 0', textAlign: 'center' }}>
+        <div style={{ width: 40, height: 40, border: '3px solid rgba(200,167,39,0.2)', borderTopColor: '#c8a727', borderRadius: '50%', margin: '0 auto 16px', animation: 'spin 0.8s linear infinite' }} />
+      </div>
+    );
+  }
+
+  const items = data.items;
+  const item = invId ? items.find(function (x) { return x.id === invId; }) : null;
+  if (item) {
+    const locked = !item.free && !isPro;
+    const idx = items.indexOf(item);
+    const nextItem = items.slice(idx + 1).concat(items.slice(0, idx)).find(function (x) { return x.free || isPro; }) || null;
+    return shell(
+      <InvDetail key={item.id} item={item} locked={locked} learned={!!st.learned[item.id]} guest={!user}
+        onLearned={function (on) { setLearned(item.id, on); }}
+        onPro={function () { hmFunnelLast = 'inv-' + item.id; setGate(true); }}
+        onBack={function () { navigate('invocations'); }}
+        onNext={nextItem && nextItem.id !== item.id ? function () { navigate('invocations/' + nextItem.id); } : null}
+        nextTitle={nextItem ? nextItem.title : ''} />
+    );
+  }
+  return shell(
+    <InvHub data={data} st={st} isPro={isPro}
+      onOpen={function (it) { if (window.HMNative) window.HMNative.tap(); navigate('invocations/' + it.id); }}
+      onPro={function () { hmFunnelLast = 'invocations'; setGate(true); }}
+      onBack={function () { navigate('home'); }} />
+  );
+}
+
+function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
+  const GOLD = '#e6c84a';
+  const items = data.items;
+  const free = items.filter(function (x) { return x.free; });
+  const nLearned = items.filter(function (x) { return st.learned[x.id]; }).length;
+  function card(it, big) {
+    const locked = !it.free && !isPro;
+    const done = !!st.learned[it.id];
+    return (
+      <button key={it.id} onClick={function () { onOpen(it); }}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 13, textAlign: 'left', padding: big ? '15px 16px' : '13px 15px', borderRadius: 16, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 9,
+          background: big ? 'linear-gradient(135deg,rgba(230,200,74,0.16),rgba(230,200,74,0.04))' : 'rgba(255,255,255,0.035)',
+          border: '1px solid ' + (done ? 'rgba(74,222,128,0.4)' : big ? 'rgba(230,200,74,0.45)' : 'rgba(255,255,255,0.09)') }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: locked ? 'rgba(240,237,230,0.45)' : GOLD, marginBottom: 2 }}>{it.sit}</span>
+          <span style={{ display: 'block', fontSize: big ? 16 : 15, fontWeight: 800, color: '#f0ede6', lineHeight: 1.3 }} translate="no">{it.title}</span>
+          <span style={{ display: 'block', fontSize: 11.5, color: 'rgba(240,237,230,0.42)', marginTop: 2 }} translate="no">{it.ref}</span>
+        </span>
+        {done ? <span style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', flexShrink: 0 }}>✓ Apprise</span>
+          : locked ? <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', padding: '4px 9px', borderRadius: 999, flexShrink: 0 }}>🔒 Pro</span>
+          : <span style={{ fontSize: 20, color: GOLD, flexShrink: 0 }}>›</span>}
+      </button>
+    );
+  }
+  return (
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: HM_APPUI ? '6px 20px 0' : '90px 20px 0' }}>
+      <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'rgba(240,237,230,0.5)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 18 }}>← Accueil</button>
+      <div style={{ textAlign: 'center', marginBottom: 24 }}>
+        <p style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: GOLD, marginBottom: 12 }}>◆ Invocations du Coran</p>
+        <h1 style={{ fontFamily: 'Cinzel,serif', fontWeight: 700, fontSize: 'clamp(26px,6vw,40px)', color: '#f0ede6', lineHeight: 1.15, margin: '0 0 12px' }}>
+          Les mots des prophètes,<br /><span style={{ color: GOLD }}>pour chaque moment.</span>
+        </h1>
+        <p style={{ fontSize: 14.5, color: 'rgba(240,237,230,0.58)', lineHeight: 1.65, maxWidth: 470, margin: '0 auto' }}>
+          {items.length} invocations tirées du Coran, avec leur histoire, la récitation mot à mot et la phonétique pour les apprendre par cœur.
+        </p>
+        {nLearned > 0 && <p style={{ fontSize: 13, fontWeight: 800, color: '#4ade80', margin: '12px 0 0' }}>{nLearned} / {items.length} apprises</p>}
+      </div>
+
+      <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(240,237,230,0.5)', margin: '0 2px 9px' }}>{isPro ? 'Les plus demandées' : 'Commence par celles-ci · gratuites'}</p>
+      {free.map(function (it) { return card(it, true); })}
+
+      {!isPro && (
+        <button onClick={onPro} style={{ width: '100%', margin: '10px 0 6px', padding: '15px 16px', borderRadius: 16, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', boxShadow: '0 8px 26px rgba(168,128,26,0.3)', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: 'block', fontSize: 15.5, fontWeight: 900, color: '#fff' }}>Les {items.length} invocations avec Pro</span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>Une invocation pour chaque moment de ta vie, apprise par cœur</span>
+          </span>
+          <span style={{ fontSize: 20, fontWeight: 900, color: '#fff' }}>→</span>
+        </button>
+      )}
+
+      {data.cats.map(function (c) {
+        const list = items.filter(function (x) { return x.cat === c[0] && !x.free; });
+        if (!list.length) return null;
+        return (
+          <div key={c[0]} style={{ marginTop: 22 }}>
+            <h2 style={{ fontFamily: 'Cinzel,serif', fontSize: 17, fontWeight: 700, color: '#f0ede6', margin: '0 2px 10px' }}>{c[1]}</h2>
+            {list.map(function (it) { return card(it, false); })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const INV_LEVELS = [['Lire', 0], ['Moitié cachée', 1], ['Tout caché', 2]];
+function InvDetail({ item, locked, learned, guest, onLearned, onPro, onBack, onNext, nextTitle }) {
+  const GOLD = '#e6c84a';
+  const [cur, setCur] = React.useState(-1);
+  const [level, setLevel] = React.useState(0);
+  const [shown, setShown] = React.useState({});
+  const [reps, setReps] = React.useState(1);
+  const audio = useInvAudio(item, setCur);
+  React.useEffect(function () { setShown({}); }, [level]);
+  const hidden = function (i) { return !locked && !shown[i] && (level === 2 || (level === 1 && i % 2 === 1)); };
+  const reveal = function (i) { if (hidden(i)) setShown(function (s) { const n = Object.assign({}, s); n[i] = 1; return n; }); };
+  const blur = locked ? { filter: 'blur(7px)', userSelect: 'none', pointerEvents: 'none' } : null;
+  function wordStyle(i, base) {
+    const on = cur === i;
+    const h = hidden(i);
+    return Object.assign({}, base, {
+      cursor: h ? 'pointer' : 'default', borderRadius: 7, padding: '0 3px', transition: 'color .15s, background .15s',
+      color: h ? 'transparent' : on ? GOLD : base.color,
+      background: h ? 'rgba(230,200,74,0.14)' : on ? 'rgba(230,200,74,0.12)' : 'transparent',
+    });
+  }
+  return (
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: HM_APPUI ? '6px 20px 0' : '90px 20px 0' }}>
+      <button onClick={function () { audio.stop(); onBack(); }} style={{ background: 'none', border: 'none', color: 'rgba(240,237,230,0.5)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>← Invocations</button>
+
+      <p style={{ fontSize: 12.5, fontWeight: 800, color: GOLD, margin: '0 0 6px' }}>{item.sit}</p>
+      <h1 style={{ fontFamily: 'Cinzel,serif', fontWeight: 700, fontSize: 'clamp(24px,5.5vw,34px)', color: '#f0ede6', lineHeight: 1.2, margin: '0 0 14px' }} translate="no">{item.title}</h1>
+      <p style={{ fontSize: 14.5, color: 'rgba(240,237,230,0.68)', lineHeight: 1.7, margin: '0 0 20px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', borderLeft: '3px solid rgba(230,200,74,0.5)' }}>{item.story}</p>
+
+      <div style={{ position: 'relative', borderRadius: 20, border: '1px solid rgba(230,200,74,0.3)', background: 'linear-gradient(160deg,rgba(230,200,74,0.08),rgba(255,255,255,0.02))', padding: '22px 18px 18px', marginBottom: 14 }}>
+        <div style={blur || undefined}>
+          <p dir="rtl" lang="ar" translate="no" style={{ fontFamily: 'Amiri,Georgia,serif', fontSize: 'clamp(25px,6.4vw,33px)', lineHeight: 2.05, color: '#f7eecb', textAlign: 'center', margin: '0 0 14px' }}>
+            {item.words.map(function (w, i) {
+              return <React.Fragment key={i}><span onClick={function () { reveal(i); }} style={wordStyle(i, { color: '#f7eecb' })}>{w.ar}</span>{' '}</React.Fragment>;
+            })}
+          </p>
+          <p translate="no" style={{ fontSize: 15.5, lineHeight: 1.85, color: 'rgba(240,237,230,0.85)', textAlign: 'center', fontStyle: 'italic', margin: '0 0 14px' }}>
+            {item.words.map(function (w, i) {
+              return <React.Fragment key={i}><span onClick={function () { reveal(i); }} style={wordStyle(i, { color: 'rgba(240,237,230,0.85)' })}>{w.ph}</span>{' '}</React.Fragment>;
+            })}
+          </p>
+          <p style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: 18, lineHeight: 1.5, color: '#f0ede6', textAlign: 'center', margin: '0 0 6px' }}>« {item.fr} »</p>
+        </div>
+        <p style={{ fontSize: 11.5, color: 'rgba(240,237,230,0.45)', textAlign: 'center', margin: 0 }} translate="no">{item.ref}{item.who ? ' · ' + item.who : ''}</p>
+
+        {locked && (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', background: 'rgba(5,15,9,0.35)', borderRadius: 20 }}>
+            <p style={{ fontSize: 15, fontWeight: 800, color: '#f0ede6', margin: '0 0 12px', lineHeight: 1.45 }}>Cette invocation fait partie de Pro</p>
+            <button onClick={onPro} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '13px 22px', borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(168,128,26,0.35)' }}>Débloquer les 25 invocations</button>
+          </div>
+        )}
+      </div>
+
+      {!locked && (
+        <>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button onClick={function () { audio.play(reps); }} style={{ flex: 1, background: audio.playing ? 'rgba(230,200,74,0.15)' : 'linear-gradient(135deg,#a8801a,#6d4f08)', border: audio.playing ? '1px solid rgba(230,200,74,0.5)' : 'none', color: '#fff', padding: '14px', borderRadius: 14, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {audio.playing ? '■ Arrêter' : '▶ Écouter'}
+            </button>
+            <button onClick={function () { setReps(function (r) { return r === 1 ? 3 : r === 3 ? 10 : 1; }); }} aria-label="Nombre de répétitions"
+              style={{ width: 96, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', color: reps > 1 ? GOLD : 'rgba(240,237,230,0.7)', borderRadius: 14, fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {reps === 1 ? '1 fois' : '× ' + reps}
+            </button>
+          </div>
+
+          <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(240,237,230,0.5)', margin: '18px 2px 8px' }}>Apprendre par cœur</p>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+            {INV_LEVELS.map(function (l) {
+              const on = level === l[1];
+              return <button key={l[1]} onClick={function () { setLevel(l[1]); }} style={{ flex: 1, padding: '10px 6px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, color: on ? '#fff' : 'rgba(240,237,230,0.65)', background: on ? 'rgba(230,200,74,0.22)' : 'rgba(255,255,255,0.035)', border: '1px solid ' + (on ? 'rgba(230,200,74,0.6)' : 'rgba(255,255,255,0.1)') }}>{l[0]}</button>;
+            })}
+          </div>
+          <p style={{ fontSize: 12.5, color: 'rgba(240,237,230,0.5)', lineHeight: 1.55, margin: '0 2px 18px' }}>
+            {level === 0 ? 'Écoute plusieurs fois en suivant les mots qui s’allument, puis cache-les.' : 'Récite les mots cachés, puis touche-les pour vérifier.'}
+          </p>
+
+          <button onClick={function () { onLearned(!learned); }} style={{ width: '100%', padding: '15px', borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 800, marginBottom: 10,
+            color: learned ? '#4ade80' : '#f0ede6', background: learned ? 'rgba(74,222,128,0.1)' : 'rgba(255,255,255,0.05)', border: '1px solid ' + (learned ? 'rgba(74,222,128,0.45)' : 'rgba(255,255,255,0.16)') }}>
+            {learned ? '✓ Tu la connais par cœur' : guest ? 'Je la connais · crée ton compte pour l’enregistrer' : 'Je la connais par cœur'}
+          </button>
+        </>
+      )}
+
+      {onNext && (
+        <button onClick={function () { audio.stop(); onNext(); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', padding: '13px 15px', borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', background: 'none', border: '1px solid rgba(230,200,74,0.3)', marginTop: 4 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 11, color: 'rgba(240,237,230,0.45)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 800 }}>Invocation suivante</span>
+            <span style={{ display: 'block', fontSize: 14.5, fontWeight: 800, color: '#f0ede6' }} translate="no">{nextTitle}</span>
+          </span>
+          <span style={{ fontSize: 20, color: GOLD }}>›</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AppIcon({ id, size }) {
   const sz = size || 22;
   const c = { width: sz, height: sz, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
@@ -9665,6 +10025,7 @@ function AppIcon({ id, size }) {
   if (id === 'profile') return <svg {...c}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;
   if (id === 'bell') return <svg {...c}><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0" /></svg>;
   if (id === 'mosque') return <svg {...c}><path d="M12 3c2.5 2 4.5 3.5 4.5 6H7.5C7.5 6.5 9.5 5 12 3z" /><path d="M5 21V12h14v9M3 21h18M10 21v-4a2 2 0 0 1 4 0v4" /></svg>;
+  if (id === 'hands') return <svg {...c}><path d="M8.5 21v-3.2L5.2 13.4a2.2 2.2 0 0 1-.4-1.3V6.5a1.5 1.5 0 0 1 3 0v4" /><path d="M7.8 10.5l2.4 2.7c.5.6.8 1.3.8 2.1V21" /><path d="M15.5 21v-3.2l3.3-4.4c.3-.4.4-.8.4-1.3V6.5a1.5 1.5 0 0 0-3 0v4" /><path d="M16.2 10.5l-2.4 2.7c-.5.6-.8 1.3-.8 2.1V21" /></svg>;
   if (id === 'share') return <svg {...c}><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" /><path d="M12 15V3" /><path d="M7 8l5-5 5 5" /></svg>;
   return null;
 }
@@ -10705,9 +11066,12 @@ function AppHome({ navigate }) {
   const btBest = guest ? null : appBtScores().reduce(function (m, l) { return l.score && (!m || l.score.correct > m.correct) ? { correct: l.score.correct, label: l.label } : m; }, null);
   const test = guest ? null : hmRead(HM_TEST_KEY, null);
 
+  const invN = guest ? 0 : invLearnedCount();
   const acts = [
     { id: 'comprendre', title: 'Comprendre le Coran', desc: 'Le Coran mot à mot, un verset à la fois', color: '#e6c84a',
       line: words ? words + ' mots appris · ' + colPct + ' % du Juz ‘Amma' : 'Commence par Al-Fâtiha', bar: colPct },
+    { id: 'invocations', title: 'Invocations du Coran', desc: 'Les mots des prophètes, à apprendre par cœur', color: '#fbbf77', icon: 'hands',
+      line: invN ? invN + (invN > 1 ? ' invocations apprises' : ' invocation apprise') : 'Yûnus, Moussa, Ayyoub · gratuites', bar: invN * 4 },
     { id: 'blind-test', title: 'Blind Test', desc: 'Écoute un verset, devine la sourate', color: '#4ade80',
       line: btBest ? 'Record ' + btBest.correct + '/10 · ' + btBest.label : 'Pas encore joué', bar: btBest ? btBest.correct * 10 : 0 },
     { id: 'quiz', title: 'Quiz islamiques', desc: '740 questions, 9 thèmes, 3 niveaux', color: '#60a5fa',
@@ -11506,6 +11870,7 @@ function App() {
   if (page === 'studio') return wrap(<VideoCreatorPage navigate={navigate} />);
   if (page === 'test') return wrap(<><Navbar navigate={navigate} /><TestPage navigate={navigate} /></>);
   if (page === 'comprendre') return wrap(<ComprendrePage navigate={navigate} />);
+  if (page === 'invocations' || page.indexOf('invocations/') === 0) return wrap(<InvocationsPage navigate={navigate} invId={page.split('/')[1] || null} />);
   if (page === 'start') return wrap(<StartPage navigate={navigate} />);
   if (page === 'subscription') return wrap(<><Navbar navigate={navigate} /><SubscriptionPage navigate={navigate} /></>);
   if (page === 'payment-success') return wrap(<PaymentSuccessPage navigate={navigate} />);
