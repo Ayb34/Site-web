@@ -14,6 +14,19 @@ const PAYPAL_PLANS = {
 
 const TRIAL_DAYS = 7;
 
+/* Prix régional (09/12/2026, choix d'Ayoub) : annuel à 14,99 € pour les
+   visiteurs de ces pays (en-tête Vercel x-vercel-ip-country). Même liste que
+   HM_PPP_COUNTRIES dans src/app.jsx, qui affiche ce prix. Le mensuel ne
+   change pas. Le prix est créé à la volée sur le produit de l'annuel : rien à
+   créer dans le tableau de bord Stripe. */
+const PPP_COUNTRIES = ['CI', 'SN', 'ML', 'GN', 'BF', 'CM', 'BJ', 'TG', 'NE'];
+const PPP_ANNUAL_CENTS = 1499;
+let produitAnnuel = null;
+async function produitPro() {
+  if (!produitAnnuel) produitAnnuel = (await stripe.prices.retrieve(PRICE_ANNUAL)).product;
+  return produitAnnuel;
+}
+
 /* Essai offert seulement à une adresse connue (compte connecté) qui n'a encore
    jamais eu d'abonnement Stripe, quel qu'en soit l'état. Chaque paiement crée
    un client Stripe : une même adresse peut en avoir plusieurs, on les voit
@@ -48,6 +61,8 @@ module.exports = async (req, res) => {
     const method = (req.body && req.body.method) || 'card';
     // L'annuel est le plan mis en avant : c'est aussi le défaut côté serveur.
     const plan = (req.body && req.body.plan) === 'monthly' ? 'monthly' : 'annual';
+    const pays = String(req.headers['x-vercel-ip-country'] || '');
+    const ppp = plan === 'annual' && PPP_COUNTRIES.includes(pays);
 
     // Email du compte connecté. Le webhook accorde `isPro` à l'adresse présente
     // sur la session Stripe : en la pré-remplissant ici, le paiement se rattache
@@ -68,7 +83,7 @@ module.exports = async (req, res) => {
 
     if (method === 'paypal') {
       // PayPal : paiement unique, l'accès Pro expire après `days` (voir webhook)
-      const p = PAYPAL_PLANS[plan];
+      const p = ppp ? Object.assign({}, PAYPAL_PLANS.annual, { amount: PPP_ANNUAL_CENTS }) : PAYPAL_PLANS[plan];
       session = await stripe.checkout.sessions.create({
         mode: 'payment',
         payment_method_types: ['paypal'],
@@ -83,7 +98,7 @@ module.exports = async (req, res) => {
           },
           quantity: 1,
         }],
-        metadata: { payment_method: 'paypal', duration_days: String(p.days), plan: plan },
+        metadata: { payment_method: 'paypal', duration_days: String(p.days), plan: plan, amount: String(p.amount), pays: pays },
         expires_at: expiresAt,
         ui_mode: 'embedded',
         return_url: `${origin}/?psid={CHECKOUT_SESSION_ID}#payment-success`,
@@ -100,13 +115,15 @@ module.exports = async (req, res) => {
       // Abonnement carte + Apple Pay / Google Pay — méthodes gérées via Dashboard Stripe
       session = await stripe.checkout.sessions.create({
         mode: 'subscription',
-        line_items: [{ price: plan === 'monthly' ? PRICE_MONTHLY : PRICE_ANNUAL, quantity: 1 }],
+        line_items: [ppp
+          ? { price_data: { currency: 'eur', unit_amount: PPP_ANNUAL_CENTS, recurring: { interval: 'year' }, product: await produitPro() }, quantity: 1 }
+          : { price: plan === 'monthly' ? PRICE_MONTHLY : PRICE_ANNUAL, quantity: 1 }],
         payment_method_types: ['card'],
         expires_at: expiresAt,
         ui_mode: 'embedded',
         return_url: `${origin}/?psid={CHECKOUT_SESSION_ID}#payment-success`,
         locale: 'fr',
-        metadata: { plan: plan, trial: trial ? '1' : '0' },
+        metadata: { plan: plan, trial: trial ? '1' : '0', amount: String(ppp ? PPP_ANNUAL_CENTS : (plan === 'monthly' ? 790 : 2999)), pays: pays },
         ...(trial ? {
           subscription_data: {
             trial_period_days: TRIAL_DAYS,

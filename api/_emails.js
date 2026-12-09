@@ -478,14 +478,20 @@ ${lignes.map(para).join('\n')}
    Aucune fausse urgence, aucune remise : on rappelle ce qui a été commencé,
    on propose d'aider si quelque chose a coincé, et on le dit une seule fois.
    Le lien porte `reprendre=<plan>` : le site rouvre directement le paiement. */
-function emailRelancePaiement(prenom, plan, essai) {
+/* `cents` : montant réel de l'annuel (14,99 € avec le prix régional). */
+function prixAnnuelTexte(cents) {
+  const c = cents || 2999;
+  const eur = (v) => (v / 100).toFixed(2).replace('.', ',');
+  return eur(c) + ' € pour un an, soit ' + eur(Math.round(c / 12)) + ' € par mois';
+}
+function emailRelancePaiement(prenom, plan, essai, cents) {
   const salut = prenom ? `As-salāmu ʿalaykum ${prenom},` : 'As-salāmu ʿalaykum,';
   const mensuel = plan === 'monthly';
   const url = SITE + '/?utm_source=email&utm_medium=lifecycle&utm_campaign=relance_paiement&reprendre='
     + (mensuel ? 'monthly' : 'annual') + '#comprendre';
   const prix = mensuel
     ? '7,90 € par mois'
-    : '29,99 € pour un an, soit 2,50 € par mois';
+    : prixAnnuelTexte(cents);
   const lignes = [
     salut,
     essai
@@ -661,7 +667,7 @@ function emailSequence(etape, prenom, mots, urlStop) {
    Envoyé 2 à 3 jours avant le premier prélèvement. Obligatoire en pratique
    (règles des réseaux de cartes, confiance) : la date, le montant, et comment
    résilier, sans détour. Pas envoyé si l'essai est déjà résilié. */
-function emailFinEssai(prenom, finMs, mots) {
+function emailFinEssai(prenom, finMs, mots, cents) {
   const salut = prenom ? `As-salāmu ʿalaykum ${prenom},` : 'As-salāmu ʿalaykum,';
   const url = lien('fin_essai', 'comprendre');
   const quand = 'le ' + dateFr(finMs);
@@ -669,7 +675,7 @@ function emailFinEssai(prenom, finMs, mots) {
     salut,
     `Ton essai gratuit d’Héritage Pro se termine ${quand}.`,
     mots > 0 ? `Depuis ton inscription, tu as appris ${mots} mot${mots > 1 ? 's' : ''} du Coran, qu’Allah te les fasse garder.` : 'Il te reste quelques jours pour en profiter : toutes les sourates sont ouvertes.',
-    `Si tu continues, tu n’as rien à faire : ton abonnement annuel démarre ${quand}, 29,99 € pour un an (soit 2,50 € par mois), annulable à tout moment.`,
+    `Si tu continues, tu n’as rien à faire : ton abonnement annuel démarre ${quand}, ${prixAnnuelTexte(cents)}, annulable à tout moment.`,
     'Si tu ne veux pas continuer, résilie avant cette date depuis ton profil sur le site (Profil › Résilier l’abonnement) : tu ne paieras rien. Tu peux aussi simplement répondre à cet e-mail, je m’en occupe.',
     url,
     'Ayoub\nHéritage Musulman',

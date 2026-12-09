@@ -116,7 +116,7 @@ async function handler(req, res) {
             let prenom = (userRecord.displayName || '').trim().split(/\s+/)[0] || '';
             if (!/^[\p{L}][\p{L}'-]{1,19}$/u.test(prenom)) prenom = '';
             const plan = session.metadata && session.metadata.plan === 'monthly' ? 'monthly' : 'annual';
-            await envoyer(email, prenom, emailRelancePaiement(prenom, plan, !!(session.metadata && session.metadata.trial === '1')));
+            await envoyer(email, prenom, emailRelancePaiement(prenom, plan, !!(session.metadata && session.metadata.trial === '1'), parseInt((session.metadata && session.metadata.amount) || '0', 10) || 0));
             console.log('Relance paiement envoyée :', userRecord.uid, plan);
           }
         }

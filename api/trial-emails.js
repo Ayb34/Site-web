@@ -236,10 +236,13 @@ module.exports = async (req, res) => {
       const fin = Date.parse(data.proTrialEnd || '');
       if (isNaN(fin) || fin - maintenant <= 0 || fin - maintenant > 3 * JOUR) continue;
       if (data.mails && data.mails.finEssai) continue;
+      let cents = 0;
       if (data.proSubId) {
         try {
           const sub = await stripe.subscriptions.retrieve(data.proSubId);
           if (sub.status !== 'trialing' || sub.cancel_at_period_end) continue;
+          const it = sub.items && sub.items.data && sub.items.data[0];
+          cents = (it && it.price && it.price.unit_amount) || 0;
         } catch (e) { bilan.erreurs.push('finEssai ' + doc.id + ' : ' + e.message); continue; }
       }
       let u;
@@ -247,7 +250,7 @@ module.exports = async (req, res) => {
       if (!u.email) continue;
       await doc.ref.set({ mails: { finEssai: Date.now() } }, { merge: true });
       try {
-        await envoyer(u.email, prenomDe(u), emailFinEssai(prenomDe(u), fin, motsDe(data)));
+        await envoyer(u.email, prenomDe(u), emailFinEssai(prenomDe(u), fin, motsDe(data), cents));
         bilan.finEssai += 1;
       } catch (e) {
         bilan.erreurs.push('finEssai ' + doc.id + ' : ' + e.message);

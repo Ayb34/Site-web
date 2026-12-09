@@ -173,13 +173,50 @@ window.addEventListener('load', function () {
    paraître le site cher au premier coup d'œil. À 4,99 le rapport passe à 6
    mois : l'annuel reste évidemment meilleur (moitié prix) et le mensuel devient
    une vraie porte d'entrée pour qui refuse de s'engager sur un an. */
-const PRO_ANNUAL = '29,99€';
 const PRO_MONTHLY = '7,90€';            // depuis le 23/11/2026 (4,99 € = offre de lancement, gardé par les abonnés d'avant)
 const PRO_YEAR_AT_MONTHLY = '94,80€'; // 7,90 × 12
-const PRO_SAVE = '64,81€';            // 94,80 − 29,99
-const PRO_DISCOUNT = '−68%';          // 64,81 / 94,80
-const PRO_EQ_MONTH = '2,50€';         // 29,99 / 12
-const PRO_PER_DAY = '0,08€';          // 29,99 / 365
+/* ═══ Prix régional (09/12/2026, choix d'Ayoub) ═══
+   Depuis les vidéos d'invocation, ~30 % des visiteurs viennent d'Afrique de
+   l'Ouest et centrale, où 29,99 € pèse trois fois plus lourd. Dans ces pays,
+   l'annuel est à 14,99 € sur le SITE (jamais dans l'app : prix App Store).
+   Le mensuel ne change pas. Le pays vient de Vercel (en-tête
+   x-vercel-ip-country) : /api/geo pour l'affichage, et c'est
+   api/create-checkout.js qui fixe le prix réellement payé, avec la même liste
+   de pays. Les deux listes doivent rester identiques. */
+const HM_PPP_COUNTRIES = ['CI', 'SN', 'ML', 'GN', 'BF', 'CM', 'BJ', 'TG', 'NE'];
+const HM_REGION_KEY = 'hm_region_v1';
+let HM_PPP = false;
+try { HM_PPP = !HM_NATIVE && HM_PPP_COUNTRIES.indexOf(localStorage.getItem(HM_REGION_KEY) || '') >= 0; } catch (e) {}
+let PRO_ANNUAL, PRO_ANNUAL_NUM, PRO_SAVE, PRO_DISCOUNT, PRO_EQ_MONTH, PRO_PER_DAY, PRO_ANNUAL_FCFA;
+function hmApplyRegion() {
+  if (HM_PPP) {
+    PRO_ANNUAL = '14,99€'; PRO_ANNUAL_NUM = 14.99;
+    PRO_SAVE = '79,81€';      // 94,80 − 14,99
+    PRO_DISCOUNT = '−84%';    // 79,81 / 94,80
+    PRO_EQ_MONTH = '1,25€';   // 14,99 / 12
+    PRO_PER_DAY = '0,04€';    // 14,99 / 365
+    PRO_ANNUAL_FCFA = '≈ 9 830 FCFA'; // 14,99 × 655,957 (parité fixe)
+  } else {
+    PRO_ANNUAL = '29,99€'; PRO_ANNUAL_NUM = 29.99;
+    PRO_SAVE = '64,81€';      // 94,80 − 29,99
+    PRO_DISCOUNT = '−68%';    // 64,81 / 94,80
+    PRO_EQ_MONTH = '2,50€';   // 29,99 / 12
+    PRO_PER_DAY = '0,08€';    // 29,99 / 365
+    PRO_ANNUAL_FCFA = '';
+  }
+}
+hmApplyRegion();
+if (!HM_NATIVE) {
+  try {
+    fetch('/api/geo').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d) return;
+      const c = String(d.country || '');
+      try { localStorage.setItem(HM_REGION_KEY, c); } catch (e) {}
+      const on = HM_PPP_COUNTRIES.indexOf(c) >= 0;
+      if (on !== HM_PPP) { HM_PPP = on; hmApplyRegion(); window.dispatchEvent(new Event('hm-region')); }
+    }).catch(function () {});
+  } catch (e) {}
+}
 /* Essai gratuit de 7 jours sur l'annuel par carte, site seulement (28/11/2026,
    choix d'Ayoub) : 0 € aujourd'hui, e-mail avant la fin, résiliable en 1 clic.
    Le serveur (api/create-checkout.js) ne l'accorde qu'une fois par adresse.
@@ -917,7 +954,7 @@ function ProPlanPicker({ plan, setPlan }) {
       {badge(PRO_DISCOUNT + (promo ? ' · le moins cher' : ' · conseillé'), 'linear-gradient(135deg,#1f9455,#0d5730)')}
       <span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'rgba(240,237,230,0.65)', marginBottom: 3 }}>Annuel</span>
       <span style={{ display: 'block', fontSize: 23, fontWeight: 900, color: plan === 'annual' ? '#e6c84a' : '#f0ede6', lineHeight: 1.1 }}>{PRO_EQ_MONTH}<span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(240,237,230,0.6)' }}>/mois</span></span>
-      <span style={{ display: 'block', fontSize: 11, color: 'rgba(240,237,230,0.55)', marginTop: 4 }}>{PRO_ANNUAL} par an</span>
+      <span style={{ display: 'block', fontSize: 11, color: 'rgba(240,237,230,0.55)', marginTop: 4 }}>{PRO_ANNUAL} par an{PRO_ANNUAL_FCFA ? ' · ' + PRO_ANNUAL_FCFA : ''}</span>
     </button>
   );
   const monthly = (
@@ -3123,7 +3160,7 @@ function FaqSection() {
     },
     {
       q: 'Annuel ou mensuel — lequel choisir ?',
-      a: 'L\'annuel, sauf si tu veux vraiment tester mois par mois. Le mensuel à ' + PRO_MONTHLY + ' revient à ' + PRO_YEAR_AT_MONTHLY + ' sur une année complète ; l\'annuel est à ' + PRO_ANNUAL + '. Tu économises ' + PRO_SAVE + ', soit ' + PRO_DISCOUNT + ' — c\'est 2,50€ par mois, ou 0,08€ par jour. Concrètement : le prix d\'un café par mois pour tout le site, toute l\'année. Et apprendre sa religion ne se fait pas en trois semaines : le savoir se construit par petites doses régulières, l\'annuel est simplement le format honnête pour ça.'
+      a: 'L\'annuel, sauf si tu veux vraiment tester mois par mois. Le mensuel à ' + PRO_MONTHLY + ' revient à ' + PRO_YEAR_AT_MONTHLY + ' sur une année complète ; l\'annuel est à ' + PRO_ANNUAL + '. Tu économises ' + PRO_SAVE + ', soit ' + PRO_DISCOUNT + ' — c\'est ' + PRO_EQ_MONTH + ' par mois, ou ' + PRO_PER_DAY + ' par jour. Concrètement : le prix d\'un café par mois pour tout le site, toute l\'année. Et apprendre sa religion ne se fait pas en trois semaines : le savoir se construit par petites doses régulières, l\'annuel est simplement le format honnête pour ça.'
     },
     {
       q: 'Est-ce que ça vaut vraiment le coup au quotidien ?',
@@ -3135,7 +3172,7 @@ function FaqSection() {
     },
     {
       q: 'Combien ça coûte, et pourquoi pas gratuit à 100% ?',
-      a: 'L\'abonnement est à 29,99€/an — soit 2,50€/mois, ou 0,08€ par jour — sans engagement et résiliable en 1 clic. Une formule mensuelle à ' + PRO_MONTHLY + '/mois existe aussi, mais elle revient à ' + PRO_YEAR_AT_MONTHLY + ' sur l\'année : l\'annuel te fait économiser ' + PRO_SAVE + '. L\'hébergement, les API et le développement continu ont un coût réel : cet abonnement nous permet de maintenir la plateforme, d\'ajouter du contenu régulièrement et de ne dépendre d\'aucune publicité. Un tarif volontairement accessible — moins d\'un café par mois — pour que l\'apprentissage islamique reste à la portée de tous.'
+      a: 'L\'abonnement est à ' + PRO_ANNUAL + '/an — soit ' + PRO_EQ_MONTH + '/mois, ou ' + PRO_PER_DAY + ' par jour — sans engagement et résiliable en 1 clic. Une formule mensuelle à ' + PRO_MONTHLY + '/mois existe aussi, mais elle revient à ' + PRO_YEAR_AT_MONTHLY + ' sur l\'année : l\'annuel te fait économiser ' + PRO_SAVE + '. L\'hébergement, les API et le développement continu ont un coût réel : cet abonnement nous permet de maintenir la plateforme, d\'ajouter du contenu régulièrement et de ne dépendre d\'aucune publicité. Un tarif volontairement accessible — moins d\'un café par mois — pour que l\'apprentissage islamique reste à la portée de tous.'
     },
   ];
 
@@ -6921,7 +6958,7 @@ function CguPage({ navigate }) {
 
       <h2 style={LS.h2}>Article 4 — Abonnement Pro et facturation</h2>
       <ul style={LS.ul}>
-        <li style={LS.li}><strong>Tarif :</strong> 29,99 € TTC par an (soit 2,50 €/mois) ou 7,90 € TTC par mois</li>
+        <li style={LS.li}><strong>Tarif :</strong> 29,99 € TTC par an (soit 2,50 €/mois) ou 7,90 € TTC par mois. Tarif annuel réduit à 14,99 € TTC pour les visiteurs de Côte d'Ivoire, du Sénégal, du Mali, de Guinée, du Burkina Faso, du Cameroun, du Bénin, du Togo et du Niger.</li>
         <li style={LS.li}><strong>Facturation :</strong> mensuelle, automatique à la date anniversaire d'inscription</li>
         <li style={LS.li}><strong>Paiement :</strong> sécurisé via Stripe (carte bancaire)</li>
         <li style={LS.li}><strong>Résiliation :</strong> possible à tout moment depuis le profil utilisateur, sans frais. L'accès Pro reste actif jusqu'à la fin de la période en cours.</li>
@@ -7138,7 +7175,7 @@ function CGVPage({ navigate }) {
       <h2 style={LS.h2}>2. Produit et prix</h2>
       <p style={LS.p}>L'abonnement <strong>Héritage Pro</strong> donne accès à l'intégralité des fonctionnalités de la plateforme (tous niveaux de quiz, blind test illimité, studio vidéo HD).</p>
       <ul style={LS.ul}>
-        <li style={LS.li}><strong>Prix :</strong> 29,99 € TTC / an (soit 2,50 €/mois) ou 7,90 € TTC / mois</li>
+        <li style={LS.li}><strong>Prix :</strong> 29,99 € TTC / an (soit 2,50 €/mois) ou 7,90 € TTC / mois. Tarif annuel réduit à 14,99 € TTC / an pour les visiteurs de Côte d'Ivoire, du Sénégal, du Mali, de Guinée, du Burkina Faso, du Cameroun, du Bénin, du Togo et du Niger.</li>
         <li style={LS.li}><strong>Facturation :</strong> mensuelle, reconduite automatiquement</li>
         <li style={LS.li}><strong>Paiement :</strong> carte bancaire via Stripe (sécurisé, certifié PCI DSS)</li>
         <li style={LS.li}><strong>TVA :</strong> non applicable — entrepreneur individuel (art. 293 B CGI)</li>
@@ -7461,7 +7498,7 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
     // qu'un compte est exigé avant le paiement, cet écran n'est atteignable
     // que par un utilisateur connecté — donc à forte intention.
     if (window.hmPixel) {
-      window.hmPixel.track('InitiateCheckout', { value: 29.99, currency: 'EUR' });
+      window.hmPixel.track('InitiateCheckout', { value: PRO_ANNUAL_NUM, currency: 'EUR' });
     }
     return function () { genRef.current++; destroyCheckout(); };
   }, []);
@@ -11496,6 +11533,13 @@ function App() {
     return h || 'home';
   });
   const [navKey, setNavKey] = React.useState(0);
+  /* Prix régional : le pays arrive après le premier rendu (/api/geo), on redessine. */
+  const [, setRegionTick] = React.useState(0);
+  React.useEffect(function () {
+    function onRegion() { setRegionTick(function (n) { return n + 1; }); }
+    window.addEventListener('hm-region', onRegion);
+    return function () { window.removeEventListener('hm-region', onRegion); };
+  }, []);
   const [user, setUser] = React.useState(undefined);
   const [isPro, setIsPro] = React.useState(false);
   const [proResolved, setProResolved] = React.useState(false);
