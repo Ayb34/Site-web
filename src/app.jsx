@@ -6889,14 +6889,13 @@ function PaymentSuccessPage({ navigate }) {
 /* ─── Mentions légales ─── */
 function MentionsLegalesPage({ navigate }) {
   return (
-    <LegalLayout navigate={navigate} title="Mentions légales">
+    <LegalLayout navigate={navigate} title="Mentions légales" date="décembre 2026">
       <h2 style={LS.h2}>1. Éditeur du site</h2>
-      <p style={LS.p}>Le site <strong>heritage-musulman.fr</strong> est édité par :</p>
+      <p style={LS.p}>Le site <strong>heritage-musulman.com</strong> et l'application iPhone <strong>Héritage Musulman</strong> sont édités par :</p>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Nom :</strong> Ayoub Rachidi</li>
         <li style={LS.li}><strong>Forme juridique :</strong> Entrepreneur individuel</li>
         <li style={LS.li}><strong>SIREN :</strong> 104 818 786</li>
-        <li style={LS.li}><strong>SIRET :</strong> 104 818 786 00001</li>
         <li style={LS.li}><strong>Code APE :</strong> 62.01Z (Programmation informatique)</li>
         <li style={LS.li}><strong>Immatriculation RNE :</strong> 11 mai 2026</li>
         <li style={LS.li}><strong>Adresse :</strong> 25 Quai Maréchal de Lattre de Tassigny, 34200 Sète, France</li>
@@ -6910,7 +6909,7 @@ function MentionsLegalesPage({ navigate }) {
       <p style={LS.p}>Le site est hébergé par :</p>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Société :</strong> Vercel Inc.</li>
-        <li style={LS.li}><strong>Adresse :</strong> 340 Pine Street, Suite 701, San Francisco, CA 94104, États-Unis</li>
+        <li style={LS.li}><strong>Adresse :</strong> 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis</li>
         <li style={LS.li}><strong>Site :</strong> www.vercel.com</li>
       </ul>
 
@@ -7021,14 +7020,28 @@ function CguPage({ navigate }) {
   );
 }
 
+/* Retirer son accord doit être aussi simple que le donner (règle CNIL) : on
+   oublie le choix, on efface les cookies posés par les pixels, et le bandeau
+   revient au rechargement. */
+function hmCookieReset() {
+  try { localStorage.removeItem('hm_cookie_consent'); } catch (e) {}
+  var host = window.location.hostname.replace(/^www\./, '');
+  document.cookie.split(';').forEach(function (c) {
+    var n = c.split('=')[0].trim();
+    if (!/^(_fb|_gcl|_ga|_tt|tt)/.test(n)) return;
+    ['', '; domain=' + host, '; domain=.' + host].forEach(function (d) { document.cookie = n + '=; Max-Age=0; path=/' + d; });
+  });
+  window.location.reload();
+}
+
 /* ─── Politique de confidentialité ─── */
 function PolitiqueConfidentialitePage({ navigate }) {
   var tableStyle = { width:'100%', borderCollapse:'collapse', marginBottom:20, fontSize:13, fontFamily:'Plus Jakarta Sans,sans-serif' };
-  var thStyle    = { background:'rgba(200,167,39,0.1)', color:'rgba(200,167,39,0.85)', padding:'10px 14px', textAlign:'left', borderBottom:'1px solid rgba(200,167,39,0.2)', fontWeight:700 };
-  var tdStyle    = { padding:'10px 14px', color:'rgba(240,237,230,0.6)', borderBottom:'1px solid rgba(255,255,255,0.05)', verticalAlign:'top', lineHeight:1.6 };
+  var thStyle    = { background:'rgba(200,167,39,0.1)', color:'rgba(200,167,39,0.85)', padding:'10px 8px', textAlign:'left', borderBottom:'1px solid rgba(200,167,39,0.2)', fontWeight:700 };
+  var tdStyle    = { padding:'10px 8px', color:'rgba(240,237,230,0.6)', borderBottom:'1px solid rgba(255,255,255,0.05)', verticalAlign:'top', lineHeight:1.6 };
 
   return (
-    <LegalLayout navigate={navigate} title="Politique de confidentialité">
+    <LegalLayout navigate={navigate} title="Politique de confidentialité" date="décembre 2026">
 
       <p style={LS.p}>
         La protection de vos données personnelles est une priorité. Cette politique décrit comment <strong>Héritage Musulman</strong> collecte, utilise et protège vos données, conformément au Règlement Général sur la Protection des Données (RGPD — UE 2016/679) et à la loi Informatique et Libertés.
@@ -7042,18 +7055,19 @@ function PolitiqueConfidentialitePage({ navigate }) {
       </ul>
 
       <h2 style={LS.h2}>2. Données collectées</h2>
-      <p style={LS.p}>Nous collectons uniquement les données strictement nécessaires au fonctionnement du service :</p>
+      <p style={LS.p}>Nous collectons uniquement les données utiles au fonctionnement et à l'amélioration du service :</p>
       <ul style={LS.ul}>
-        <li style={LS.li}><strong>Compte :</strong> adresse email, identifiant unique (UID généré par Firebase)</li>
-        <li style={LS.li}><strong>Paiement :</strong> {HM_NATIVE ? 'géré intégralement par Apple. Nous recevons seulement l’état de ton abonnement (formule et dates), jamais tes données bancaires' : 'géré intégralement par Stripe — nous ne stockons aucune donnée bancaire'}</li>
-        <li style={LS.li}><strong>Utilisation :</strong> scores et progression (stockés localement dans votre navigateur)</li>
+        <li style={LS.li}><strong>Compte :</strong> adresse email, identifiant unique (UID généré par Firebase), et votre prénom ou nom si vous l'indiquez ou si Google ou Apple nous le transmet</li>
+        <li style={LS.li}><strong>Progression :</strong> mots appris, sourates, scores, invocations, série, objectif choisi et réglage du rappel. Elle est gardée sur votre appareil et, une fois connecté, sur votre compte, pour la retrouver partout</li>
+        <li style={LS.li}><strong>Utilisation :</strong> écrans ouverts et étapes franchies, comptés sur votre compte{HM_NATIVE ? '' : ', et lien ou publicité par lequel vous êtes arrivé'}</li>
+        <li style={LS.li}><strong>Paiement :</strong> {HM_NATIVE ? 'géré intégralement par Apple. Nous recevons seulement l’état de votre abonnement (formule et dates), jamais vos données bancaires' : 'géré intégralement par Stripe (et PayPal si vous le choisissez) — nous ne stockons aucune donnée bancaire. Le pays de connexion, déduit de l’adresse IP, sert à afficher le bon prix et reste attaché au paiement'}</li>
       </ul>
       <p style={LS.p}>
-        Nous ne collectons <strong>pas</strong> : numéro de téléphone, date de naissance, données de localisation, données sensibles (origine ethnique, convictions religieuses).
+        Nous ne collectons <strong>pas</strong> : numéro de téléphone, date de naissance, localisation précise, données sensibles (origine ethnique, convictions religieuses).
       </p>
 
       <h2 style={LS.h2}>3. Finalités et bases légales du traitement</h2>
-      <table style={tableStyle}>
+      <div style={{ overflowX: 'auto' }}><table style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Donnée</th>
@@ -7063,9 +7077,29 @@ function PolitiqueConfidentialitePage({ navigate }) {
         </thead>
         <tbody>
           <tr>
-            <td style={tdStyle}>Adresse email</td>
-            <td style={tdStyle}>Authentification, envois transactionnels</td>
+            <td style={tdStyle}>Adresse email, prénom</td>
+            <td style={tdStyle}>Authentification, emails liés au compte et au paiement</td>
             <td style={tdStyle}>Exécution du contrat</td>
+          </tr>
+          <tr>
+            <td style={tdStyle}>Adresse email, prénom</td>
+            <td style={tdStyle}>Conseils après l'inscription et email du vendredi, avec un lien d'arrêt dans chacun</td>
+            <td style={tdStyle}>Intérêt légitime</td>
+          </tr>
+          <tr>
+            <td style={tdStyle}>Adresse email</td>
+            <td style={tdStyle}>Rappel quotidien par email, désactivé par défaut</td>
+            <td style={tdStyle}>Consentement</td>
+          </tr>
+          <tr>
+            <td style={tdStyle}>Progression</td>
+            <td style={tdStyle}>Sauvegarde et suivi de votre apprentissage</td>
+            <td style={tdStyle}>Exécution du contrat</td>
+          </tr>
+          <tr>
+            <td style={tdStyle}>Utilisation</td>
+            <td style={tdStyle}>Comprendre ce qui marche et améliorer le service</td>
+            <td style={tdStyle}>Intérêt légitime</td>
           </tr>
           <tr>
             <td style={tdStyle}>UID Firebase</td>
@@ -7077,18 +7111,25 @@ function PolitiqueConfidentialitePage({ navigate }) {
             <td style={tdStyle}>Facturation abonnement Pro</td>
             <td style={tdStyle}>Exécution du contrat + obligation légale</td>
           </tr>
+          {!HM_NATIVE && (
+            <tr>
+              <td style={tdStyle}>Cookies publicitaires</td>
+              <td style={tdStyle}>Savoir quelles publicités amènent des visiteurs</td>
+              <td style={tdStyle}>Consentement</td>
+            </tr>
+          )}
         </tbody>
-      </table>
+      </table></div>
 
       <h2 style={LS.h2}>4. Durée de conservation</h2>
       <ul style={LS.ul}>
-        <li style={LS.li}><strong>Données de compte :</strong> durée de vie du compte + 3 ans après suppression</li>
-        <li style={LS.li}><strong>{HM_NATIVE ? 'Historique d’abonnement' : 'Données de paiement (Stripe)'} :</strong> 5 ans (obligation comptable française)</li>
+        <li style={LS.li}><strong>Compte et progression :</strong> tant que le compte existe. Le supprimer depuis votre profil les efface immédiatement</li>
+        <li style={LS.li}><strong>{HM_NATIVE ? 'Historique d’abonnement' : 'Données de paiement (Stripe)'} :</strong> jusqu'à 10 ans (obligations comptables françaises)</li>
         <li style={LS.li}><strong>Emails transactionnels :</strong> 1 an</li>
       </ul>
 
       <h2 style={LS.h2}>5. Sous-traitants et destinataires</h2>
-      <table style={tableStyle}>
+      <div style={{ overflowX: 'auto' }}><table style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Sous-traitant</th>
@@ -7124,20 +7165,27 @@ function PolitiqueConfidentialitePage({ navigate }) {
           )}
           <tr>
             <td style={tdStyle}>Vercel Inc.</td>
-            <td style={tdStyle}>Hébergement du site</td>
-            <td style={tdStyle}>États-Unis (transfers CCT)</td>
-          </tr>
-          <tr>
-            <td style={tdStyle}>EmailJS</td>
-            <td style={tdStyle}>Envoi d'emails transactionnels</td>
+            <td style={tdStyle}>{HM_NATIVE ? 'Hébergement des services' : 'Hébergement du site, mesure d’audience sans cookie'}</td>
             <td style={tdStyle}>États-Unis</td>
           </tr>
+          <tr>
+            <td style={tdStyle}>Brevo</td>
+            <td style={tdStyle}>Envoi des emails</td>
+            <td style={tdStyle}>France / UE</td>
+          </tr>
+          {!HM_NATIVE && (
+            <tr>
+              <td style={tdStyle}>Meta, Google Ads, TikTok</td>
+              <td style={tdStyle}>Mesure des publicités, seulement avec votre accord</td>
+              <td style={tdStyle}>Irlande, avec transferts hors UE</td>
+            </tr>
+          )}
         </tbody>
-      </table>
+      </table></div>
 
       <h2 style={LS.h2}>6. Transferts hors Union Européenne</h2>
       <p style={LS.p}>
-        Google Firebase, {HM_NATIVE ? 'RevenueCat' : 'Stripe'} et EmailJS sont établis aux États-Unis. Ces transferts sont encadrés par les <strong>Clauses Contractuelles Types (CCT)</strong> approuvées par la Commission européenne, garantissant un niveau de protection adéquat de vos données.
+        Google Firebase, {HM_NATIVE ? 'RevenueCat' : 'Stripe'} et Vercel sont établis aux États-Unis. Ces transferts sont encadrés par les <strong>Clauses Contractuelles Types (CCT)</strong> approuvées par la Commission européenne, garantissant un niveau de protection adéquat de vos données.
       </p>
 
       <h2 style={LS.h2}>7. Vos droits (RGPD)</h2>
@@ -7159,14 +7207,21 @@ function PolitiqueConfidentialitePage({ navigate }) {
         Vos données sont protégées par les mécanismes de sécurité de Google Firebase (chiffrement TLS en transit, chiffrement au repos). L'accès aux données est restreint au strict nécessaire.
       </p>
 
-      <h2 style={LS.h2}>9. Cookies</h2>
-      <p style={LS.p}>Le site utilise uniquement des cookies <strong>strictement nécessaires</strong> au fonctionnement :</p>
-      <ul style={LS.ul}>
-        <li style={LS.li}><strong>Firebase Auth</strong> — maintien de la session utilisateur (localStorage)</li>
-      </ul>
-      <p style={LS.p}>
-        Aucun cookie publicitaire, de tracking ou d'analyse tiers n'est utilisé. Aucun bandeau de consentement n'est requis pour les cookies strictement nécessaires (art. 82 loi Informatique et Libertés).
-      </p>
+      <h2 style={LS.h2}>9. Cookies et traceurs</h2>
+      {HM_NATIVE ? (
+        <p style={LS.p}>L'application n'utilise aucun cookie publicitaire et aucun traceur. Votre session et votre progression sont simplement gardées sur l'appareil.</p>
+      ) : (
+        <>
+          <ul style={LS.ul}>
+            <li style={LS.li}><strong>Nécessaires</strong> — session (Firebase Auth), paiement (Stripe), préférences et progression gardées dans le navigateur. Le site ne fonctionne pas sans eux.</li>
+            <li style={LS.li}><strong>Mesure d'audience</strong> — Vercel Web Analytics, sans cookie : des statistiques de visite anonymes.</li>
+            <li style={LS.li}><strong>Publicité, seulement si vous acceptez</strong> — Meta, Google Ads et TikTok, pour savoir quelles publicités amènent des visiteurs. Si vous refusez, aucun n'est chargé.</li>
+          </ul>
+          <button onClick={hmCookieReset} style={{ background: 'none', border: '1px solid rgba(200,167,39,0.4)', borderRadius: 10, color: '#c8a727', padding: '11px 18px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', margin: '2px 0 8px' }}>
+            Modifier mon choix
+          </button>
+        </>
+      )}
 
       <h2 style={LS.h2}>10. Réclamations</h2>
       <p style={LS.p}>
@@ -7237,46 +7292,46 @@ function AppOfferRedirect({ navigate }) {
 function CGVPage({ navigate }) {
   if (HM_NATIVE) return <AppTermsPage navigate={navigate} />;
   return (
-    <LegalLayout navigate={navigate} title="Conditions Générales de Vente">
-      <p style={LS.p}>Dernière mise à jour : mai 2026. Les présentes CGV régissent l'achat de l'abonnement Héritage Pro sur <strong>heritage-musulman.com</strong>.</p>
+    <LegalLayout navigate={navigate} title="Conditions Générales de Vente" date="décembre 2026">
+      <p style={LS.p}>Les présentes CGV régissent l'achat de l'abonnement Héritage Pro sur <strong>heritage-musulman.com</strong>. Un abonnement pris dans l'application iPhone est vendu par Apple : son prix, son paiement, sa résiliation et son remboursement suivent les conditions de l'App Store.</p>
 
       <h2 style={LS.h2}>1. Vendeur</h2>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Nom :</strong> Ayoub Rachidi</li>
         <li style={LS.li}><strong>Forme juridique :</strong> Entrepreneur individuel</li>
         <li style={LS.li}><strong>SIREN :</strong> 104 818 786</li>
-        <li style={LS.li}><strong>SIRET :</strong> 104 818 786 00001</li>
         <li style={LS.li}><strong>Code APE :</strong> 62.01Z</li>
         <li style={LS.li}><strong>Adresse :</strong> 25 Quai Maréchal de Lattre de Tassigny, 34200 Sète, France</li>
         <li style={LS.li}><strong>Email :</strong> contact.heritagemusulman@gmail.com</li>
       </ul>
 
       <h2 style={LS.h2}>2. Produit et prix</h2>
-      <p style={LS.p}>L'abonnement <strong>Héritage Pro</strong> donne accès à l'intégralité des fonctionnalités de la plateforme (tous niveaux de quiz, blind test illimité, studio vidéo HD).</p>
+      <p style={LS.p}>L'abonnement <strong>Héritage Pro</strong> donne accès à l'intégralité de la plateforme : toutes les sourates de « Comprendre le Coran », les 25 invocations du Coran, tous les niveaux de quiz, le Blind Test sans limite et le Studio Vidéo.</p>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Prix :</strong> 29,99 € TTC / an (soit 2,50 €/mois) ou 7,90 € TTC / mois. Tarif annuel réduit à 14,99 € TTC / an pour les visiteurs de Côte d'Ivoire, du Sénégal, du Mali, de Guinée, du Burkina Faso, du Cameroun, du Bénin, du Togo et du Niger.</li>
-        <li style={LS.li}><strong>Facturation :</strong> mensuelle, reconduite automatiquement</li>
-        <li style={LS.li}><strong>Paiement :</strong> carte bancaire via Stripe (sécurisé, certifié PCI DSS)</li>
+        <li style={LS.li}><strong>Essai gratuit :</strong> 7 jours, sur la formule annuelle payée par carte, une seule fois par personne. La carte est enregistrée et rien n'est prélevé pendant l'essai. Un email vous prévient avant la fin. Sans résiliation d'ici là, l'abonnement annuel commence et son prix est prélevé.</li>
+        <li style={LS.li}><strong>Facturation :</strong> par carte, d'avance, chaque année ou chaque mois selon la formule, reconduite automatiquement. Par PayPal, paiement unique pour 365 ou 30 jours, sans reconduction.</li>
+        <li style={LS.li}><strong>Paiement :</strong> carte bancaire, Apple Pay, Google Pay ou PayPal, via Stripe (sécurisé, certifié PCI DSS)</li>
         <li style={LS.li}><strong>TVA :</strong> non applicable — entrepreneur individuel (art. 293 B CGI)</li>
       </ul>
 
       <h2 style={LS.h2}>3. Accès au service</h2>
-      <p style={LS.p}>L'accès Pro est activé immédiatement après confirmation du paiement par Stripe. Il est lié à votre compte et non transférable.</p>
+      <p style={LS.p}>L'accès Pro est activé dès que Stripe confirme le paiement, ou le début de l'essai gratuit. Il est lié à votre compte et non transférable.</p>
 
       <h2 style={LS.h2}>4. Rétractation</h2>
       <p style={LS.p}>Vous disposez de <strong>14 jours</strong> à compter de la souscription pour vous rétracter, sans avoir à vous justifier. Il suffit d'écrire à <strong>contact.heritagemusulman@gmail.com</strong> : le remboursement est intégral, sur le moyen de paiement utilisé, dans les 14 jours suivant la demande.</p>
 
       <h2 style={LS.h2}>5. Résiliation</h2>
-      <p style={LS.p}>Vous pouvez résilier votre abonnement à tout moment depuis votre espace <strong>Profil</strong> sur le site. La résiliation prend effet à la fin de la période de facturation en cours — vous conservez l'accès Pro jusqu'à cette date. Aucun remboursement partiel n'est effectué.</p>
+      <p style={LS.p}>Vous pouvez résilier votre abonnement à tout moment, sans frais, depuis votre espace <strong>Profil</strong> sur le site. Pendant l'essai gratuit, rien n'est alors prélevé. Ensuite, la résiliation prend effet à la fin de la période déjà payée, et vous conservez l'accès Pro jusqu'à cette date. En dehors du droit de rétractation (article 4), aucun remboursement partiel n'est effectué.</p>
 
       <h2 style={LS.h2}>6. Renouvellement et résiliation par le vendeur</h2>
-      <p style={LS.p}>L'abonnement est renouvelé automatiquement chaque mois. Vous serez notifié par email en cas d'échec de paiement. Le vendeur se réserve le droit de suspendre un compte en cas de violation des présentes CGV ou d'utilisation abusive de la plateforme.</p>
+      <p style={LS.p}>L'abonnement payé par carte est renouvelé automatiquement à chaque échéance, un an ou un mois selon la formule. L'accès payé par PayPal s'arrête de lui-même à la fin de la durée achetée. Si un prélèvement échoue, il peut être présenté de nouveau ; s'il échoue définitivement, l'accès Pro est fermé. Le vendeur se réserve le droit de suspendre un compte en cas de violation des présentes CGV ou d'utilisation abusive de la plateforme.</p>
 
       <h2 style={LS.h2}>7. Responsabilité</h2>
       <p style={LS.p}>La plateforme est fournie « en l'état ». Le vendeur s'engage à maintenir un niveau de disponibilité raisonnable mais ne peut garantir un accès ininterrompu. En cas d'interruption prolongée (plus de 72h), un avoir pourra être accordé sur demande.</p>
 
       <h2 style={LS.h2}>8. Litiges</h2>
-      <p style={LS.p}>En cas de litige, une solution amiable sera recherchée en priorité via <strong>contact.heritagemusulman@gmail.com</strong>. À défaut, les tribunaux français seront compétents, le droit français applicable. Vous pouvez également recourir à la médiation via la plateforme européenne : <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer" style={{ color:'#c8a727' }}>ec.europa.eu/consumers/odr</a>.</p>
+      <p style={LS.p}>En cas de litige, une solution amiable sera recherchée en priorité via <strong>contact.heritagemusulman@gmail.com</strong>. À défaut, vous pouvez recourir gratuitement à un médiateur de la consommation (article L612-1 du Code de la consommation) ou saisir les tribunaux français. Le droit français est applicable.</p>
     </LegalLayout>
   );
 }
