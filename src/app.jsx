@@ -11757,7 +11757,7 @@ function AppHome({ navigate }) {
       line: invN ? invN + (invN > 1 ? ' invocations apprises' : ' invocation apprise') : 'Yûnus, Moussa, Ayyoub · gratuites', bar: invN * 4 },
     { id: 'blind-test', title: 'Blind Test', desc: 'Écoute un verset, devine la sourate', color: '#4ade80',
       line: btBest ? 'Record ' + btBest.correct + '/10 · ' + btBest.label : 'Pas encore joué', bar: btBest ? btBest.correct * 10 : 0 },
-    { id: 'quiz', title: 'Quiz islamiques', desc: '740 questions, 9 thèmes, 3 niveaux', color: '#60a5fa',
+    { id: 'quiz', title: 'Quiz islamiques', desc: '740 questions, 8 thèmes, 3 niveaux', color: '#60a5fa',
       line: qs.length ? qs.length + (qs.length > 1 ? ' niveaux joués' : ' niveau joué') + ' · moyenne ' + qAvg + ' %' : 'Pas encore joué', bar: qAvg },
     { id: 'test', title: 'Test Al-Fâtiha', desc: 'Combien de mots de ta prière comprends-tu ?', color: '#f0abfc', icon: 'mosque',
       line: test && test.pct != null ? 'Ton score : ' + test.pct + ' %' : 'Une minute pour le savoir', bar: test && test.pct != null ? test.pct : 0 },
