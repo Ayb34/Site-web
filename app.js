@@ -351,7 +351,7 @@ button.hp-i { cursor:pointer; }
 .ob-stat { text-align:center; font:600 14px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.72); margin:0 0 4px; text-wrap:balance; }
 .ob-stat b { color:#e6c84a; font-weight:800; }
 .ob-lvl { text-align:center; font:600 13px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); margin:0; text-wrap:balance; }
-.ob-foot { position:sticky; z-index:2; bottom:0; margin-bottom:calc(-18px - env(safe-area-inset-bottom)); padding:14px 0 calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(4,18,11,0),#04120b 28%); }
+.ob-foot { position:sticky; z-index:2; bottom:calc(-18px - env(safe-area-inset-bottom)); margin-bottom:calc(-18px - env(safe-area-inset-bottom)); padding:14px 0 calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(4,18,11,0),#04120b 28%); }
 @media (max-height:740px) {
   .ob-mid.top .ob-t { font-size:25px; }
   .ob-mid.top .ob-t.c { margin-bottom:7px; }
