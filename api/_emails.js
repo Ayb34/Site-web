@@ -684,7 +684,37 @@ function emailFinEssai(prenom, finMs, mots, cents) {
   return { subject: `Ton essai gratuit se termine ${quand}`, html, text, senderName: 'Ayoub · Héritage Musulman' };
 }
 
+/* ── Paiement refusé par l'App Store (24/12/2026) ──
+   Au 24/12, 13 essais terminés sur 35 ont fini sur une carte refusée, et rien
+   ne prévenait la personne. Envoyé par api/revenuecat-webhook.js, une seule fois
+   par incident, tant que le délai de grâce Apple (3 jours) est ouvert.
+   Le lien est la page Apple des moyens de paiement : c'est Apple qui encaisse,
+   donc aucun lien vers un paiement du site (règle Apple 3.1.1). On dit aussi
+   comment arrêter : sans résiliation, Apple continue d'essayer de prélever. */
+function emailPaiementApple(prenom, finGraceMs, essai) {
+  const salut = prenom ? `As-salāmu ʿalaykum ${prenom},` : 'As-salāmu ʿalaykum,';
+  const url = 'https://apps.apple.com/account/billing';
+  const d = paris(finGraceMs);
+  const fin = dateFr(finGraceMs) + ' à ' + d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : '');
+  const lignes = [
+    salut,
+    (essai
+      ? 'Ton essai d’Héritage Pro est terminé, mais Apple n’a pas réussi à prélever ton abonnement.'
+      : 'Apple n’a pas réussi à renouveler ton abonnement Héritage Pro.')
+      + ' Le plus souvent, c’est une carte expirée, refusée ou un solde insuffisant.',
+    `Ton accès Pro reste ouvert jusqu’au ${fin}. Pour le garder, vérifie ton moyen de paiement chez Apple :`,
+    url,
+    'Tu peux aussi le faire sur ton iPhone : Réglages › ton nom › Paiement et livraison. Une fois la carte à jour, Apple relance le paiement tout seul.',
+    'Si tu ne veux pas continuer, résilie dans Réglages › ton nom › Abonnements : Apple arrêtera d’essayer de prélever. Ton compte gratuit et ta progression restent intacts.',
+    'Un souci ou une question ? Réponds simplement à cet e-mail.',
+    'Ayoub\nHéritage Musulman',
+  ];
+  const { html, text } = lettre(lignes, { url, texte: 'Mettre à jour mon moyen de paiement' });
+  return { subject: 'Ton paiement Héritage Pro n’est pas passé', html, text, senderName: 'Ayoub · Héritage Musulman' };
+}
+
 module.exports = {
+  emailPaiementApple,
   TRIAL_DAYS: 2,
   signer,
   lienStop,

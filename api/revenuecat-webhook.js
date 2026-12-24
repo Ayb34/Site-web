@@ -14,8 +14,13 @@
  *
  * On ne retire jamais un Pro accordé par Stripe : la fin d'un abonnement Apple
  * ne coupe que si le Pro venait d'Apple (proType = 'apple_subscription').
+ *
+ * Paiement refusé (24/12/2026) : si RevenueCat confirme un incident de
+ * facturation avec un délai de grâce encore ouvert, un e-mail prévient la
+ * personne (emailPaiementApple), une seule fois par incident.
  */
 const admin = require('firebase-admin');
+const { emailPaiementApple, envoyer } = require('./_emails');
 
 if (!admin.apps.length) {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
@@ -34,12 +39,53 @@ async function proFromRevenueCat(uid) {
   const ent = (sub.entitlements || {})[ENTITLEMENT];
   if (!ent) return { active: false };
   const exp = ent.expires_date ? Date.parse(ent.expires_date) : null;
+  const abo = (sub.subscriptions || {})[ent.product_identifier] || {};
+  const grace = Date.parse(abo.grace_period_expires_date || '');
   return {
+    // Incident en cours seulement : ni résilié, ni bac à sable, ni délai écoulé.
+    incident: abo.billing_issues_detected_at && !abo.unsubscribe_detected_at && !abo.is_sandbox && grace > Date.now()
+      ? { id: abo.billing_issues_detected_at, finGrace: grace, essai: abo.period_type === 'trial' }
+      : null,
     active: exp === null || exp > Date.now(),
     since: ent.purchase_date || null,
     expires: ent.expires_date || null,
     product: ent.product_identifier || null,
   };
+}
+
+/* Le drapeau est posé dans une transaction AVANT l'envoi : RevenueCat peut
+   envoyer deux événements à la suite, la personne ne doit recevoir qu'un e-mail.
+   Une erreur ici ne fait jamais échouer la mise à jour du Pro. */
+async function prevenirPaiementRefuse(ref, uid, incident) {
+  try {
+    const u = await admin.auth().getUser(uid);
+    const mail = (u.email || '').toLowerCase();
+    /* Relais « Masquer mon adresse » : Apple rejette nos envois tant que le
+       domaine n'est pas déclaré dans le compte développeur. */
+    if (!mail || /privaterelay\.appleid\.com$|^review@heritage-musulman\.com$/.test(mail)) {
+      console.log('RC paiement refusé, pas d’adresse joignable', uid);
+      return;
+    }
+    const aEnvoyer = await admin.firestore().runTransaction(async (t) => {
+      const m = ((await t.get(ref)).data() || {}).mails || {};
+      if (m.paiementApple === incident.id) return false;
+      t.set(ref, { mails: { paiementApple: incident.id } }, { merge: true });
+      return true;
+    });
+    if (!aEnvoyer) return;
+    const p = (u.displayName || '').trim().split(/\s+/)[0] || '';
+    const prenom = /^[\p{L}][\p{L}'-]{1,19}$/u.test(p) ? p : '';
+    try {
+      await envoyer(u.email, prenom, emailPaiementApple(prenom, incident.finGrace, incident.essai));
+      console.log('RC e-mail paiement refusé', uid);
+    } catch (e) {
+      // Drapeau retiré : le prochain événement pourra réessayer.
+      await ref.set({ mails: { paiementApple: admin.firestore.FieldValue.delete() } }, { merge: true });
+      throw e;
+    }
+  } catch (e) {
+    console.error('RC e-mail paiement', uid, e.message);
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -69,6 +115,7 @@ module.exports = async function handler(req, res) {
         proProduct: pro.product,
       }, { merge: true });
       console.log('RC grant', ev.type, uid, pro.product);
+      if (pro.incident) await prevenirPaiementRefuse(ref, uid, pro.incident);
     } else if (d.isPro && d.proType === 'apple_subscription') {
       await ref.set({ isPro: false, proExpires: pro.expires || new Date().toISOString() }, { merge: true });
       console.log('RC revoke', ev.type, uid);
