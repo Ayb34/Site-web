@@ -6613,7 +6613,7 @@ var LS = {
 function LegalLayout({ navigate, title, date, children }) {
   React.useEffect(function() { window.scrollTo(0,0); }, []);
   return (
-    <div style={{ minHeight:'100vh', background:'#030d06', color:'#f0ede6' }}>
+    <div style={{ minHeight:'100vh', background: HM_APPUI ? 'transparent' : '#030d06', color:'#f0ede6' }}>
       <Navbar navigate={navigate} />
       <div style={{ maxWidth:780, margin:'0 auto', padding: HM_APPUI ? '14px 24px 80px' : '120px 24px 80px' }}>
         <button onClick={function(){ navigate('home'); }}
@@ -10263,7 +10263,7 @@ function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
         <button onClick={onPro} style={{ width: '100%', margin: '10px 0 6px', padding: '15px 16px', borderRadius: 16, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', boxShadow: '0 8px 26px rgba(168,128,26,0.3)', display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: 15.5, fontWeight: 900, color: '#fff' }}>Les {items.length} invocations avec Pro</span>
-            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }}>Une pour chaque moment de ta vie · {hmOfferLine()}</span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }}>Une pour chaque moment de ta vie · <span style={{ whiteSpace: 'nowrap' }}>{hmOfferLine()}</span></span>
           </span>
           <span style={{ fontSize: 20, fontWeight: 900, color: '#fff' }}>→</span>
         </button>
@@ -11004,7 +11004,7 @@ const APP_HADITHS = [
 /* Styles du tableau de bord (préfixe ah-). Gabarit littéral : plusieurs
    lignes permises, contrairement à la chaîne des styles de l'app. */
 const APP_HOME_CSS = `
-.ah { max-width:560px; margin:0 auto; padding:4px 16px 30px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; min-height:100vh; font-family:'Plus Jakarta Sans',sans-serif; color:#f0ede6; background:radial-gradient(120% 34% at 50% 0%, rgba(230,200,74,0.11), transparent 70%); }
+.ah { max-width:560px; margin:calc(-1 * env(safe-area-inset-top)) auto 0; padding:calc(4px + env(safe-area-inset-top)) 16px 30px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; min-height:100vh; font-family:'Plus Jakarta Sans',sans-serif; color:#f0ede6; background:radial-gradient(120% 34% at 50% 0%, rgba(230,200,74,0.11), transparent 70%); }
 @keyframes ahUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
 .ah > * { animation:ahUp .65s cubic-bezier(.2,.8,.2,1) both; }
 .ah > :nth-child(2) { animation-delay:.07s; }
