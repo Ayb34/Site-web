@@ -54,8 +54,13 @@ if (HM_APPUI && !HM_NATIVE) {
 }
 /* Garanties affichées près du prix. Dans l'app, c'est Apple qui encaisse et
    rembourse : on ne promet pas un remboursement qu'on ne gère pas. */
-const HM_REFUND = HM_NATIVE ? 'Sans engagement' : 'Remboursé 14 jours';
-const HM_REFUND_LONG = HM_NATIVE ? 'Résiliable dans les réglages' : 'Satisfait ou remboursé 14 jours';
+const HM_REFUND = HM_NATIVE ? 'Paiement par Apple' : 'Remboursé 14 jours';
+const HM_REFUND_LONG = HM_NATIVE ? 'Paiement sécurisé par Apple' : 'Satisfait ou remboursé 14 jours';
+/* 24/12/2026 (Ayoub) : « résiliable à tout moment » était écrit à vingt
+   endroits, jusque dans les boutons. Il reste là où il est utile ou obligatoire
+   (écran de paiement, FAQ, CGV, mention Apple) ; ailleurs, on dit à quoi sert
+   l'abonnement. Une fois, en petit, sans insister. */
+const HM_SUPPORT = 'Sans publicité. C’est ton abonnement qui fait vivre ' + (HM_NATIVE ? 'l’app.' : 'le site.');
 
 /* ═══ Firebase ═══
    Initialisé ici et non plus dans index.html : les SDK y sont désormais
@@ -231,7 +236,7 @@ const PRO_TRIAL = !HM_NATIVE;
    tout le reste de la page, y compris le prix.
    Volontairement arrondi EN DESSOUS du réel (225 comptes au 06/09/2026) : une
    preuve sociale doit rester vraie même sans être remise à jour chaque semaine. */
-const MEMBERS_COUNT = '+350'; // 363 comptes au 25/11/2026
+const MEMBERS_COUNT = '+2 000'; // 2 162 comptes au 24/12/2026
 
 /* ═══ Offre de lancement du mensuel (choix d'Ayoub, 20/11/2026) ═══
    Le mensuel à 4,99 € repasse à 7,90 € le lundi 23/11/2026 : l'échéance est
@@ -823,8 +828,8 @@ function GuestGateModal({ onClose, context = 'default' }) {
     },
     comprendre: {
       emoji: '📖',
-      title: 'Passe au jeu',
-      sub: <>Crée ton compte pour jouer cette sourate<br/>et garder les mots que tu apprends.<br/><strong style={{color:'rgba(240,237,230,0.85)'}}>Ça prend 10 secondes.</strong></>,
+      title: 'Maintenant, retiens-les',
+      sub: <>Quelques questions sur ces mots.<br/>Ton compte garde ta progression.<br/><strong style={{color:'rgba(240,237,230,0.85)'}}>Ça prend 10 secondes.</strong></>,
     },
   };
   const copy = GATE_COPY[context] || GATE_COPY.default;
@@ -962,7 +967,7 @@ function ProPlanPicker({ plan, setPlan }) {
       {promo && badge('Offre de lancement', 'linear-gradient(135deg,#e0900a,#a35f00)')}
       <span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'rgba(240,237,230,0.65)', marginBottom: 3 }}>Mensuel</span>
       <span style={{ display: 'block', fontSize: 23, fontWeight: 900, color: plan === 'monthly' ? '#e6c84a' : '#f0ede6', lineHeight: 1.1 }}>{PRO_MONTHLY}<span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(240,237,230,0.6)' }}>/mois</span></span>
-      <span style={{ display: 'block', fontSize: 11, color: 'rgba(240,237,230,0.55)', marginTop: 4 }}>{promo ? PRO_MONTHLY_NEXT + ' dès lundi' : 'sans engagement'}</span>
+      <span style={{ display: 'block', fontSize: 11, color: 'rgba(240,237,230,0.55)', marginTop: 4 }}>{promo ? PRO_MONTHLY_NEXT + ' dès lundi' : 'sans essai gratuit'}</span>
     </button>
   );
   return (
@@ -976,7 +981,7 @@ function ProPlanPicker({ plan, setPlan }) {
           ? (PRO_TRIAL
             ? <><strong style={{ color: '#4ade80' }}>{PRO_TRIAL_DAYS} jours gratuits</strong>, puis {PRO_ANNUAL}/an · tu économises {PRO_SAVE}</>
             : <>Soit {PRO_PER_DAY} par jour · tu économises <strong style={{ color: '#4ade80' }}>{PRO_SAVE}</strong> sur l'année</>)
-          : <>Sans engagement · tu arrêtes quand tu veux</>}
+          : <>Débité dès aujourd’hui · l’essai gratuit est sur l’annuel</>}
       </p>
     </div>
   );
@@ -988,7 +993,7 @@ function ProBuyButton({ plan, onClick }) {
     <button onClick={onClick} className="pro-buy"
       style={{ width: '100%', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '16px', borderRadius: 14, fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', marginBottom: 8, boxShadow: '0 6px 22px rgba(168,128,26,0.4), 0 1px 0 rgba(255,255,255,0.22) inset' }}>
       {plan === 'monthly' ? 'Continuer — ' + PRO_MONTHLY + '/mois'
-        : PRO_TRIAL ? <>Essayer {PRO_TRIAL_DAYS} jours gratuits<span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, opacity: 0.85, marginTop: 2 }}>0 € aujourd’hui · puis {PRO_ANNUAL}/an · résiliable en 1 clic</span></>
+        : PRO_TRIAL ? <>Essayer {PRO_TRIAL_DAYS} jours gratuits<span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, opacity: 0.85, marginTop: 2 }}>0 € aujourd’hui, puis {PRO_ANNUAL}/an</span></>
         : 'Continuer — ' + PRO_ANNUAL + '/an'}
     </button>
   );
@@ -1124,7 +1129,12 @@ const PRO_GATE_COPY = {
   },
 };
 
-function ProGateModal({ onClose, navigate, reason }) {
+function ProGateModal(props) {
+  // App : une seule fenêtre, aux prix de l'App Store (voir AppPaywall).
+  if (HM_NATIVE) return <AppPaywall src={props.src || 'gate-' + (props.reason || 'general')} onClose={props.onClose} onDone={props.onDone} navigate={props.navigate} />;
+  return <WebProGateModal {...props} />;
+}
+function WebProGateModal({ onClose, navigate, reason }) {
   const { openQuickCheckout, user } = useAuth();
   /* Au premier mur qui suit la fin de l'essai, on explique la perte avant de
      parler du quota : sans ça, le jour 3 ressemble à un site qui s'est mis à
@@ -1136,7 +1146,7 @@ function ProGateModal({ onClose, navigate, reason }) {
   const delay = effective === 'weekly' ? hmWeeklyResetIn() : hmQuotaResetIn();
   const [plan, setPlan] = React.useState(hmDefaultPlan());
   const overlayRef = React.useRef(null);
-  React.useEffect(function () { hmFunnel('vue', 'gate-' + (effective || 'general')); }, []);
+  React.useEffect(function () { hmFunnel('vue', 'gate-' + (effective || 'general')); hmOfferSeen(); }, []);
   React.useEffect(function () {
     hmLockScroll();
     if (overlayRef.current) overlayRef.current.scrollTop = 0;
@@ -1171,10 +1181,9 @@ function ProGateModal({ onClose, navigate, reason }) {
           <ProBuyButton plan={plan} onClick={function(){ onClose(); openQuickCheckout('card', plan); }} />
           <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:6, flexWrap:'wrap', marginBottom:8 }}>
             <span style={{ color:'#4ade80', fontSize:12, flexShrink:0 }}>✓</span>
-            <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.62)' }}>Annule quand tu veux</span>
-            <span style={{ color:'rgba(255,255,255,0.25)' }}>·</span>
             <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.62)' }}>{HM_REFUND_LONG}</span>
           </div>
+          <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:10.5, color:'rgba(240,237,230,0.42)', margin:'0 0 8px' }}>{HM_SUPPORT}</p>
           <button onClick={onClose}
             style={{ background:'none', border:'none', color:'rgba(240,237,230,0.32)', fontSize:13, cursor:'pointer', fontFamily:'Plus Jakarta Sans,sans-serif' }}>
             {effective && (effective.indexOf('taste') === 0 || effective === 'invocations') ? 'Plus tard' : 'Continuer en gratuit'}
@@ -1349,7 +1358,7 @@ function AuthModal({ onClose, initialTab }) {
         {checkoutIntent && !forgotMode && (
           <div style={{ background: 'rgba(200,167,39,0.08)', border: '1px solid rgba(200,167,39,0.25)', borderRadius: 12, padding: '10px 14px', marginBottom: 18, textAlign: 'center' }}>
             <span style={{ color: 'rgba(240,237,230,0.75)', fontSize: 12.5, fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
-              🔒 Une dernière étape avant le paiement — pour retrouver ton accès Pro sur tous tes appareils.
+              {HM_NATIVE ? <><strong style={{ color: '#e6c84a' }}>Dernière étape{(hmStoreCached() || {}).trialDays ? ' avant tes ' + hmStoreCached().trialDays + ' jours gratuits' : ''}</strong><br />Ton compte garde tes mots, ton programme et ton Pro.</> : '🔒 Une dernière étape avant le paiement — pour retrouver ton accès Pro sur tous tes appareils.'}
             </span>
           </div>
         )}
@@ -1465,6 +1474,16 @@ function SubscriptionPage({ navigate }) {
   const { user, openAuth } = useAuth();
   React.useEffect(function () { hmFunnel('vue', 'page'); }, []);
   const firstName = user && user.displayName ? user.displayName.split(' ')[0] : null;
+  /* Ces états restent AVANT la sortie « visiteur » : placés après, la page
+     plantait dès que la connexion arrivait (lien ouvert par un membre,
+     inscription faite ici). Corrigé le 24/12/2026. */
+  const [showCheckout, setShowCheckout] = React.useState(false);
+  const [checkoutLoading, setCheckoutLoading] = React.useState(false);
+  const [checkoutError, setCheckoutError] = React.useState(null);
+  const checkoutRef = React.useRef(null);
+  const containerRef = React.useRef(null);
+  const genRef = React.useRef(0);
+  const busyRef = React.useRef(false);
 
   /* Page vue par un visiteur NON connecté.
 
@@ -1544,7 +1563,7 @@ function SubscriptionPage({ navigate }) {
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px 18px', marginBottom: 26 }}>
-            {(HM_NATIVE ? ['Sans engagement', 'Résiliable à tout moment'] : ['Sans engagement', 'Résiliable en 1 clic', 'Remboursé 14 jours']).map(function (t) {
+            {['Sans publicité', HM_REFUND].map(function (t) {
               return (
                 <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,0.6)' }}>
                   <span style={{ color: '#4ade80' }}>✓</span>{t}
@@ -1564,13 +1583,6 @@ function SubscriptionPage({ navigate }) {
       </div>
     );
   }
-  const [showCheckout, setShowCheckout] = React.useState(false);
-  const [checkoutLoading, setCheckoutLoading] = React.useState(false);
-  const [checkoutError, setCheckoutError] = React.useState(null);
-  const checkoutRef = React.useRef(null);
-  const containerRef = React.useRef(null);
-  const genRef = React.useRef(0);
-  const busyRef = React.useRef(false);
 
   const destroyCheckout = function() {
     if (checkoutRef.current) {
@@ -1682,7 +1694,7 @@ function SubscriptionPage({ navigate }) {
         <div style={{ marginBottom: 12 }}><ProSavings /></div>
         <div style={{ background:'rgba(74,222,128,0.08)', border:'1px solid rgba(74,222,128,0.22)', borderRadius:10, padding:'8px 14px', marginBottom:20, display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
           <span style={{ color:'#4ade80', fontSize:15, flexShrink:0 }}>✓</span>
-          <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:13, fontWeight:700, color:'rgba(255,255,255,0.78)' }}>Sans engagement — annule quand tu veux en 1 clic</span>
+          <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:13, fontWeight:700, color:'rgba(255,255,255,0.78)' }}>{HM_REFUND_LONG}</span>
         </div>
         <p style={{ color: 'rgba(255,255,255,0.28)', fontSize: 12, marginBottom: 20, lineHeight: 1.6 }}>
           {PRO_PER_DAY} par jour — moins qu'un café par mois, pour un savoir qui te suit toute ta vie.
@@ -1747,7 +1759,7 @@ function SubscriptionPage({ navigate }) {
 
         {/* Trust */}
         <div className="sub-trust" style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 16, flexWrap: 'wrap' }}>
-          {['🔒 Paiement sécurisé', '📵 Sans pub', '✦ Halal', '↩ Résiliable en 1 clic'].map(t => (
+          {['🔒 Paiement sécurisé', '📵 Sans pub', '✦ Halal'].map(t => (
             <span key={t} style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11 }}>{t}</span>
           ))}
         </div>
@@ -2914,7 +2926,7 @@ function ComparisonTable({ navigate }) {
               <ProSavings align="flex-start" />
               <div style={{ background:'rgba(74,222,128,0.08)', border:'1px solid rgba(74,222,128,0.22)', borderRadius:10, padding:'7px 12px', marginTop:4, display:'flex', alignItems:'center', gap:6 }}>
                 <span style={{ color:'#4ade80', fontSize:13, flexShrink:0 }}>✓</span>
-                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.72)' }}>Sans engagement — annule quand tu veux en 1 clic</span>
+                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.72)' }}>{HM_REFUND_LONG}</span>
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', zIndex: 1 }}>
@@ -2928,7 +2940,7 @@ function ComparisonTable({ navigate }) {
             {!isPro && (
               <div style={{ marginTop:24, display:'flex', alignItems:'center', justifyContent:'center', gap:7, background:'rgba(74,222,128,0.1)', border:'1px solid rgba(74,222,128,0.28)', borderRadius:20, padding:'5px 14px' }}>
                 <span style={{ fontSize:11 }}>✓</span>
-                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'#7bc99a', letterSpacing:'0.05em' }}>Sans engagement — résiliable en 1 clic</span>
+                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'#7bc99a', letterSpacing:'0.05em' }}>{HM_REFUND_LONG}</span>
               </div>
             )}
             <button onClick={() => isPro ? navigate('blind-test') : openQuickCheckout()} style={{
@@ -3148,7 +3160,7 @@ function FaqSection() {
   const faqs = [
     {
       q: 'Est-ce vraiment gratuit ? Sans carte bancaire ?',
-      a: HM_TASTE ? 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha à jouer sans limite, le verset du jour, l’écoute et le mot-à-mot de toutes les sourates, et quelques manches de Quiz et de Blind Test pour goûter. Pro se teste 7 jours gratuitement, et si tu restes mais que ça ne te convient pas, tu es remboursé sous 14 jours.' : 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha et Al-Ikhlâs à jouer sans limite, l’écoute et le mot-à-mot de toutes les sourates, et une partie de Quiz et une de Blind Test chaque jour. Et si le Pro ne te convient pas, tu es remboursé sous 14 jours. Tu passes à Pro seulement si tu veux tout, sans limite.'
+      a: HM_TASTE ? 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha à jouer sans limite, le verset du jour, le 1er verset de chaque sourate, trois invocations, et quelques manches de Quiz et de Blind Test pour goûter. Pro se teste 7 jours gratuitement, et si tu restes mais que ça ne te convient pas, tu es remboursé sous 14 jours.' : 'Oui, sans limite de durée et sans carte bancaire. Le compte gratuit te donne Al-Fâtiha et Al-Ikhlâs à jouer sans limite, l’écoute et le mot-à-mot de toutes les sourates, et une partie de Quiz et une de Blind Test chaque jour. Et si le Pro ne te convient pas, tu es remboursé sous 14 jours. Tu passes à Pro seulement si tu veux tout, sans limite.'
     },
     {
       q: 'Je ne suis pas bon(ne) en islam — c\'est fait pour moi ?',
@@ -3164,7 +3176,7 @@ function FaqSection() {
     },
     {
       q: 'Est-ce que ça vaut vraiment le coup au quotidien ?',
-      a: 'La vraie question n\'est pas le prix, c\'est l\'usage. Cinq minutes par jour — dans les transports, après le fajr, avant de dormir — suffisent à progresser. Le mot-à-mot change ta prière : tu récites déjà cinq fois par jour, autant comprendre ce que tu dis. Le Blind Test grave les sourates dans ta mémoire sans effort. Le Studio te permet de créer des vidéos de récitation à partager — et chaque partage peut devenir une sadaqa jariya, une aumône qui continue de te rapporter même après ta mort. « La recherche du savoir est une obligation pour tout musulman » (Ibn Majah) : ici, cette obligation devient une habitude qu\'on n\'a pas envie d\'arrêter.'
+      a: 'La vraie question n\'est pas le prix, c\'est l\'usage. Un peu chaque jour — dans les transports, après le fajr, avant de dormir — suffit à progresser. Le mot-à-mot change ta prière : tu récites déjà cinq fois par jour, autant comprendre ce que tu dis. Le Blind Test grave les sourates dans ta mémoire sans effort. Le Studio te permet de créer des vidéos de récitation à partager — et chaque partage peut devenir une sadaqa jariya, une aumône qui continue de te rapporter même après ta mort. « La recherche du savoir est une obligation pour tout musulman » (Ibn Majah) : ici, cette obligation devient une habitude qu\'on n\'a pas envie d\'arrêter.'
     },
     {
       q: 'Les vidéos générées sont-elles fiables islamiquement ?',
@@ -3172,7 +3184,7 @@ function FaqSection() {
     },
     {
       q: 'Combien ça coûte, et pourquoi pas gratuit à 100% ?',
-      a: 'L\'abonnement est à ' + PRO_ANNUAL + '/an — soit ' + PRO_EQ_MONTH + '/mois, ou ' + PRO_PER_DAY + ' par jour — sans engagement et résiliable en 1 clic. Une formule mensuelle à ' + PRO_MONTHLY + '/mois existe aussi, mais elle revient à ' + PRO_YEAR_AT_MONTHLY + ' sur l\'année : l\'annuel te fait économiser ' + PRO_SAVE + '. L\'hébergement, les API et le développement continu ont un coût réel : cet abonnement nous permet de maintenir la plateforme, d\'ajouter du contenu régulièrement et de ne dépendre d\'aucune publicité. Un tarif volontairement accessible — moins d\'un café par mois — pour que l\'apprentissage islamique reste à la portée de tous.'
+      a: 'L\'abonnement est à ' + PRO_ANNUAL + '/an — soit ' + PRO_EQ_MONTH + '/mois, ou ' + PRO_PER_DAY + ' par jour. Une formule mensuelle à ' + PRO_MONTHLY + '/mois existe aussi, mais elle revient à ' + PRO_YEAR_AT_MONTHLY + ' sur l\'année : l\'annuel te fait économiser ' + PRO_SAVE + '. L\'hébergement, les API et le développement continu ont un coût réel : cet abonnement nous permet de maintenir la plateforme, d\'ajouter du contenu régulièrement et de ne dépendre d\'aucune publicité. Un tarif volontairement accessible — moins d\'un café par mois — pour que l\'apprentissage islamique reste à la portée de tous.'
     },
   ];
 
@@ -3353,8 +3365,7 @@ function SoftPaywall({ navigate }) {
           </button>
           <div style={{ background:'rgba(74,222,128,0.08)', border:'1px solid rgba(74,222,128,0.22)', borderRadius:10, padding:'8px 14px', display:'flex', alignItems:'center', justifyContent:'center', gap:6, flexWrap:'wrap' }}>
             <span style={{ color:'#4ade80', fontSize:14, flexShrink:0 }}>✓</span>
-            <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.72)' }}>Sans engagement — annule quand tu veux</span>
-            <span style={{ color:'rgba(255,255,255,0.3)' }}>·</span>
+
             <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.72)' }}>{HM_REFUND_LONG}</span>
           </div>
           <div style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, color:'rgba(255,255,255,0.25)', marginTop:8, textAlign:'center' }}>
@@ -3613,7 +3624,7 @@ function StartPage({ navigate }) {
                 <span style={{ color:'#c8a727' }}>Trois activités. Sans limite.</span>
               </h2>
               <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:16, color:'rgba(240,237,230,0.43)', lineHeight:1.8, maxWidth:460, margin:'0 auto 24px' }}>
-                Accède à tout ce que la plateforme a à offrir. Sans engagement. Résiliable en un clic, à tout moment.
+                Comprends les sourates de ta prière, puis tout le Juz ‘Amma. {HM_SUPPORT}
               </p>
 
               {/* PRIX — gros, central, mis en valeur */}
@@ -3629,7 +3640,7 @@ function StartPage({ navigate }) {
                   Moins cher qu'un kebab par mois — pour un savoir qui te suit toute ta vie.
                 </p>
                 <div style={{ display:'flex', flexWrap:'wrap', gap:10, justifyContent:'center', marginTop:18 }}>
-                  {['✓ Sans engagement', '✓ Résiliable à tout moment, en 1 clic', '✓ Sans carte bancaire pour démarrer'].map(function(t) {
+                  {['✓ ' + PRO_TRIAL_DAYS + ' jours gratuits', '✓ ' + HM_REFUND_LONG, '✓ Sans publicité'].map(function(t) {
                     return (
                       <span key={t} style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, fontWeight:600, color:'#7bc99a', background:'rgba(74,222,128,0.08)', border:'1px solid rgba(74,222,128,0.25)', borderRadius:20, padding:'5px 12px' }}>{t}</span>
                     );
@@ -3661,7 +3672,7 @@ function StartPage({ navigate }) {
             <div style={{ display:'flex', flexDirection:'column', alignItems:'center' }}>
               <div style={{ display:'inline-flex', alignItems:'center', gap:7, background:'rgba(74,222,128,0.1)', border:'1px solid rgba(74,222,128,0.3)', borderRadius:30, padding:'6px 18px', marginBottom:18 }}>
                 <span style={{ fontSize:13 }}>✓</span>
-                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12.5, fontWeight:800, color:'#7bc99a', letterSpacing:'0.06em' }}>Sans engagement — résiliable en 1 clic</span>
+                <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12.5, fontWeight:800, color:'#7bc99a', letterSpacing:'0.06em' }}>{HM_REFUND_LONG}</span>
               </div>
               <button onClick={function(){ openQuickCheckout(); }}
                 style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border:'none', color: '#fff', padding:'20px 60px', borderRadius:16, fontSize:18, fontWeight:800, cursor:'pointer', fontFamily:'Plus Jakarta Sans,sans-serif', boxShadow:'0 10px 44px rgba(200,167,39,0.55)', marginBottom:14, transition:'all 0.2s', display:'inline-block', maxWidth:'100%' }}
@@ -3670,12 +3681,12 @@ function StartPage({ navigate }) {
                 {user ? '🔓 Débloquer l\'accès complet →' : 'Accéder à l\'offre →'}
               </button>
               <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12.5, color:'rgba(240,237,230,0.35)', margin:'0 0 4px' }}>
-                Tu ne perds rien à essayer : résiliable en 1 clic, à tout moment.
+                {PRO_TRIAL_DAYS} jours gratuits, puis {PRO_ANNUAL}/an.
               </p>
             </div>
           )}
           <p style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:12, color:'rgba(240,237,230,0.2)' }}>
-            {isPro ? 'Accès illimité · Comprendre · Quiz · Blind Test' : user ? 'Moins d\'un café par semaine · résiliable en 1 clic' : 'Sans carte bancaire pour démarrer · 100% en français'}
+            {isPro ? 'Accès illimité · Comprendre · Quiz · Blind Test' : user ? 'Moins d\'un café par mois' : 'Sans carte bancaire pour démarrer · 100% en français'}
           </p>
         </div>
       </div>
@@ -4781,7 +4792,7 @@ function QuizCategoryPage({ catKey, level, navigate }) {
      bloquer à la fin serait pire que de bloquer tout de suite. */
   if (quotaGate) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <ProGateModal reason={HM_TASTE ? 'taste-quiz' : 'quota-quiz'} navigate={navigate} onClose={function () { navigate('quiz'); }} />
+      <ProGateModal reason={HM_TASTE ? 'taste-quiz' : 'quota-quiz'} navigate={navigate} onClose={function () { navigate('quiz'); }} onDone={function () { setQuotaGate(false); }} />
     </div>
   );
 
@@ -6599,21 +6610,21 @@ var LS = {
 };
 
 /* ─── Legal layout wrapper ─── */
-function LegalLayout({ navigate, title, children }) {
+function LegalLayout({ navigate, title, date, children }) {
   React.useEffect(function() { window.scrollTo(0,0); }, []);
   return (
     <div style={{ minHeight:'100vh', background:'#030d06', color:'#f0ede6' }}>
       <Navbar navigate={navigate} />
-      <div style={{ maxWidth:780, margin:'0 auto', padding:'120px 24px 80px' }}>
+      <div style={{ maxWidth:780, margin:'0 auto', padding: HM_APPUI ? '14px 24px 80px' : '120px 24px 80px' }}>
         <button onClick={function(){ navigate('home'); }}
-          style={{ background:'none', border:'none', color:'rgba(200,167,39,0.65)', cursor:'pointer', fontSize:14, marginBottom:44, padding:0, display:'flex', alignItems:'center', gap:8, fontFamily:'Plus Jakarta Sans,sans-serif' }}>
+          style={{ background:'none', border:'none', color:'rgba(200,167,39,0.65)', cursor:'pointer', fontSize:14, marginBottom: HM_APPUI ? 28 : 44, padding:0, display:'flex', alignItems:'center', gap:8, fontFamily:'Plus Jakarta Sans,sans-serif' }}>
           ← Retour à l'accueil
         </button>
         <div style={{ display:'flex', alignItems:'center', gap:14, marginBottom:6 }}>
           <div style={{ width:3, height:38, background:'linear-gradient(180deg,#c8a727,#a8891f)', borderRadius:2, flexShrink:0 }}/>
           <h1 style={{ fontFamily:'Cinzel,serif', fontSize:'clamp(20px,3.5vw,30px)', color:'#f0ede6', margin:0, lineHeight:1.2 }}>{title}</h1>
         </div>
-        <p style={{ color:'rgba(240,237,230,0.28)', fontSize:12, marginBottom:52, marginLeft:17, fontFamily:'Plus Jakarta Sans,sans-serif' }}>Dernière mise à jour : mai 2026</p>
+        <p style={{ color:'rgba(240,237,230,0.28)', fontSize:12, marginBottom:52, marginLeft:17, fontFamily:'Plus Jakarta Sans,sans-serif' }}>Dernière mise à jour : {date || 'mai 2026'}</p>
         {children}
       </div>
     </div>
@@ -7034,7 +7045,7 @@ function PolitiqueConfidentialitePage({ navigate }) {
       <p style={LS.p}>Nous collectons uniquement les données strictement nécessaires au fonctionnement du service :</p>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Compte :</strong> adresse email, identifiant unique (UID généré par Firebase)</li>
-        <li style={LS.li}><strong>Paiement :</strong> géré intégralement par Stripe — nous ne stockons aucune donnée bancaire</li>
+        <li style={LS.li}><strong>Paiement :</strong> {HM_NATIVE ? 'géré intégralement par Apple. Nous recevons seulement l’état de ton abonnement (formule et dates), jamais tes données bancaires' : 'géré intégralement par Stripe — nous ne stockons aucune donnée bancaire'}</li>
         <li style={LS.li}><strong>Utilisation :</strong> scores et progression (stockés localement dans votre navigateur)</li>
       </ul>
       <p style={LS.p}>
@@ -7072,7 +7083,7 @@ function PolitiqueConfidentialitePage({ navigate }) {
       <h2 style={LS.h2}>4. Durée de conservation</h2>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Données de compte :</strong> durée de vie du compte + 3 ans après suppression</li>
-        <li style={LS.li}><strong>Données de paiement (Stripe) :</strong> 5 ans (obligation comptable française)</li>
+        <li style={LS.li}><strong>{HM_NATIVE ? 'Historique d’abonnement' : 'Données de paiement (Stripe)'} :</strong> 5 ans (obligation comptable française)</li>
         <li style={LS.li}><strong>Emails transactionnels :</strong> 1 an</li>
       </ul>
 
@@ -7091,11 +7102,26 @@ function PolitiqueConfidentialitePage({ navigate }) {
             <td style={tdStyle}>Authentification, base de données</td>
             <td style={tdStyle}>États-Unis / UE</td>
           </tr>
-          <tr>
-            <td style={tdStyle}>Stripe</td>
-            <td style={tdStyle}>Traitement des paiements</td>
-            <td style={tdStyle}>États-Unis / UE</td>
-          </tr>
+          {HM_NATIVE ? (
+            <>
+              <tr>
+                <td style={tdStyle}>Apple</td>
+                <td style={tdStyle}>Paiement dans l’app</td>
+                <td style={tdStyle}>États-Unis / UE</td>
+              </tr>
+              <tr>
+                <td style={tdStyle}>RevenueCat</td>
+                <td style={tdStyle}>Suivi de l’abonnement</td>
+                <td style={tdStyle}>États-Unis</td>
+              </tr>
+            </>
+          ) : (
+            <tr>
+              <td style={tdStyle}>Stripe</td>
+              <td style={tdStyle}>Traitement des paiements</td>
+              <td style={tdStyle}>États-Unis / UE</td>
+            </tr>
+          )}
           <tr>
             <td style={tdStyle}>Vercel Inc.</td>
             <td style={tdStyle}>Hébergement du site</td>
@@ -7111,7 +7137,7 @@ function PolitiqueConfidentialitePage({ navigate }) {
 
       <h2 style={LS.h2}>6. Transferts hors Union Européenne</h2>
       <p style={LS.p}>
-        Google Firebase, Stripe et EmailJS sont établis aux États-Unis. Ces transferts sont encadrés par les <strong>Clauses Contractuelles Types (CCT)</strong> approuvées par la Commission européenne, garantissant un niveau de protection adéquat de vos données.
+        Google Firebase, {HM_NATIVE ? 'RevenueCat' : 'Stripe'} et EmailJS sont établis aux États-Unis. Ces transferts sont encadrés par les <strong>Clauses Contractuelles Types (CCT)</strong> approuvées par la Commission européenne, garantissant un niveau de protection adéquat de vos données.
       </p>
 
       <h2 style={LS.h2}>7. Vos droits (RGPD)</h2>
@@ -7155,8 +7181,61 @@ function PolitiqueConfidentialitePage({ navigate }) {
   );
 }
 
+/* App : l'abonnement est vendu par Apple. Cette page y remplace les CGV du site,
+   dont les prix, Stripe et le remboursement par e-mail n'ont pas cours ici, et
+   qu'Apple n'accepte pas dans une app (règle 3.1.1). */
+function AppTermsPage({ navigate }) {
+  const a = { color: '#c8a727' };
+  return (
+    <LegalLayout navigate={navigate} title="Conditions de l’abonnement" date="décembre 2026">
+      <p style={LS.p}>Ces conditions concernent l’abonnement <strong>Héritage Pro</strong> pris dans l’app iPhone.</p>
+
+      <h2 style={LS.h2}>1. Éditeur</h2>
+      <p style={LS.p}>Ayoub Rachidi, entrepreneur individuel, SIREN 104&nbsp;818&nbsp;786. Contact : <strong>contact.heritagemusulman@gmail.com</strong>.</p>
+
+      <h2 style={LS.h2}>2. Ce que donne Héritage Pro</h2>
+      <p style={LS.p}>Toutes les sourates de « Comprendre le Coran », les 25 invocations du Coran, tous les quiz et les Blind Tests, sans limite.</p>
+
+      <h2 style={LS.h2}>3. Prix, essai et renouvellement</h2>
+      <ul style={LS.ul}>
+        <li style={LS.li}><strong>Prix :</strong> celui que l’App Store affiche dans ton pays avant de confirmer, taxes comprises. Deux formules : un an ou un mois.</li>
+        <li style={LS.li}><strong>Essai gratuit :</strong> quand il est proposé, il dure 7 jours, sur la formule annuelle, une seule fois par compte Apple. Résilié au moins 24 heures avant la fin, il ne coûte rien.</li>
+        <li style={LS.li}><strong>Paiement :</strong> débité sur ton compte Apple à la confirmation de l’achat, ou à la fin de l’essai.</li>
+        <li style={LS.li}><strong>Renouvellement :</strong> automatique à la fin de chaque période, sauf résiliation au moins 24 heures avant.</li>
+      </ul>
+
+      <h2 style={LS.h2}>4. Accès</h2>
+      <p style={LS.p}>Le Pro s’ouvre dès que l’App Store confirme l’achat, et il suit ton compte Héritage. Nouveau téléphone ? Connecte-toi, ou touche « Restaurer » dans la fenêtre Héritage Pro.</p>
+
+      <h2 style={LS.h2}>5. Résiliation</h2>
+      <p style={LS.p}>Dans Réglages › ton nom › Abonnements. Le Pro reste ouvert jusqu’à la fin de la période déjà payée.</p>
+
+      <h2 style={LS.h2}>6. Remboursement</h2>
+      <p style={LS.p}>L’achat passe par Apple, qui étudie les demandes de remboursement : <a href="https://reportaproblem.apple.com" target="_blank" rel="noopener noreferrer" style={a}>reportaproblem.apple.com</a>.</p>
+
+      <h2 style={LS.h2}>7. Utilisation de l’app</h2>
+      <p style={LS.p}>L’app est fournie sous le <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer" style={a}>contrat de licence standard d’Apple (EULA)</a>.</p>
+
+      <h2 style={LS.h2}>8. Une question, un litige</h2>
+      <p style={LS.p}>Écris à <strong>contact.heritagemusulman@gmail.com</strong> : une solution amiable est toujours recherchée d’abord. À défaut, le droit français s’applique et les tribunaux français sont compétents.</p>
+    </LegalLayout>
+  );
+}
+
+/* App : `subscription` et `start` sont des pages du site, avec ses prix. Aucun
+   lien n'y mène dans l'app ; si une adresse y arrive, on montre l'offre Apple. */
+function AppOfferRedirect({ navigate }) {
+  const { isPro, openPaywall } = useAuth();
+  React.useEffect(function () {
+    navigate(isPro ? 'profile' : 'home');
+    if (!isPro) openPaywall('abonnement');
+  }, []);
+  return <div style={{ minHeight: '100vh' }} />;
+}
+
 /* ─── CGV Page ─── */
 function CGVPage({ navigate }) {
+  if (HM_NATIVE) return <AppTermsPage navigate={navigate} />;
   return (
     <LegalLayout navigate={navigate} title="Conditions Générales de Vente">
       <p style={LS.p}>Dernière mise à jour : mai 2026. Les présentes CGV régissent l'achat de l'abonnement Héritage Pro sur <strong>heritage-musulman.com</strong>.</p>
@@ -7362,7 +7441,7 @@ function ExitIntentPopup({ navigate }) {
         </p>
         <div style={{ marginBottom:20 }}>
           <span style={{ fontFamily:'Playfair Display,serif', fontSize:26, fontWeight:900, color:'#c8a727' }}>{PRO_ANNUAL}/an</span>
-          <div style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, color:'rgba(200,167,39,0.6)', marginTop:2, marginBottom:8 }}>soit {PRO_EQ_MONTH}/mois — {PRO_PER_DAY} par jour · sans engagement</div>
+          <div style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, color:'rgba(200,167,39,0.6)', marginTop:2, marginBottom:8 }}>soit {PRO_EQ_MONTH}/mois — {PRO_PER_DAY} par jour</div>
           <ProSavings />
         </div>
         <button onClick={function(){ close(); openQuickCheckout(); }}
@@ -7371,7 +7450,7 @@ function ExitIntentPopup({ navigate }) {
         </button>
         <div style={{ background:'rgba(74,222,128,0.08)', border:'1px solid rgba(74,222,128,0.22)', borderRadius:10, padding:'7px 12px', margin:'8px 0 10px', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
           <span style={{ color:'#4ade80', fontSize:13, flexShrink:0 }}>✓</span>
-          <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.70)' }}>Sans engagement — annule quand tu veux en 1 clic</span>
+          <span style={{ fontFamily:'Plus Jakarta Sans,sans-serif', fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.70)' }}>{HM_REFUND_LONG}</span>
         </div>
         <button onClick={close}
           style={{ background:'none', border:'none', color:'rgba(255,255,255,0.2)', fontSize:12, cursor:'pointer', fontFamily:'Plus Jakarta Sans,sans-serif', textDecoration:'underline' }}>
@@ -7591,12 +7670,12 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
               ) : (
                 <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 26, fontWeight: 900, color: '#1a1a1a', lineHeight: 1 }}>{PRO_MONTHLY}<span style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>/mois</span></span>
               )}
-              <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10, color: '#15803d', fontWeight: 700, background: 'rgba(22,163,74,0.12)', padding: '2px 8px', borderRadius: 20 }}>✓ Sans engagement</span>
+              <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10, color: '#15803d', fontWeight: 700, background: 'rgba(22,163,74,0.12)', padding: '2px 8px', borderRadius: 20 }}>✓ {HM_REFUND_LONG}</span>
               {/* L'économie reste visible sur l'écran de paiement : c'est là que le doute revient. */}
               {plan === 'annual' && (
                 <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10.5, color: '#15803d', fontWeight: 800, flexBasis: '100%' }}>
                   {trialShown
-                    ? <>0 € aujourd’hui · puis {PRO_ANNUAL}/an ({PRO_EQ_MONTH}/mois) · e-mail avant la fin · résiliable en 1 clic</>
+                    ? <>0 € aujourd’hui · puis {PRO_ANNUAL}/an ({PRO_EQ_MONTH}/mois)</>
                     : <>Tu économises {PRO_SAVE} — {PRO_PER_DAY} par jour</>}
                 </span>
               )}
@@ -7688,7 +7767,7 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
         {/* Trust */}
         {!loading && !error && (
           <div style={{ padding: '8px 14px 14px', display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap', borderTop: '1px solid #f5f5f5', marginTop: 4 }}>
-            {['🔒 Paiement sécurisé', '↩ Résiliable en 1 clic', '📵 Sans pub'].map(function (t) {
+            {['🔒 Paiement sécurisé', '📵 Sans pub'].map(function (t) {
               return <span key={t} style={{ color: '#555', fontSize: 11, fontFamily: 'Plus Jakarta Sans,sans-serif' }}>{t}</span>;
             })}
           </div>
@@ -7860,7 +7939,106 @@ function cmpMerge(a, b) {
     plays: Math.max(a.plays || 0, b.plays || 0),
     days: cmpUnion(a.days, b.days),
     daily: cmpUnion(a.daily, b.daily),
+    lessons: Object.assign({}, b.lessons, a.lessons),
   };
+}
+
+/* ═══ Al-Fâtiha en deux leçons (24/12/2026) ═══
+   La 1re leçon comptait quinze étapes (7 versets, 8 questions). Du 10 au 23/12,
+   146 inscrits de l'app sont partis au milieu, donc sans jamais voir la suite ni
+   l'offre. Leçon 1 = versets 1 à 3 et 4 questions ; leçon 2 = versets 4 à 7. Une
+   fois les deux faites, la sourate se rejoue en entier. */
+function cmpFatihaStep(st) {
+  if (st && st.best && st.best.fatiha) return 0;
+  return st && st.lessons && st.lessons.f1 ? 2 : 1;
+}
+function cmpFatihaPart(fat, step) {
+  if (!fat || !step) return fat;
+  return Object.assign({}, fat, {
+    ayahs: step === 1 ? fat.ayahs.slice(0, 3) : fat.ayahs.slice(3),
+    lesson: step, nq: step === 1 ? 4 : 6,
+  });
+}
+
+/* ═══ Avant-goût d'une sourate Pro (24/12/2026) ═══
+   Une sourate fermée ouvrait la fenêtre Pro d'un coup, sans rien montrer. On
+   offre maintenant son 1er verset, mot à mot (les deux premiers s'il n'a qu'un
+   ou deux mots) ; l'offre arrive quand la personne demande la suite. */
+function cmpPreviewOf(s) {
+  const k = s.ayahs[0].words.length <= 2 ? 2 : 1;
+  const rest = s.ayahs.slice(k);
+  return Object.assign({}, s, {
+    ayahs: s.ayahs.slice(0, k), preview: true, given: k, teaser: rest[0] || null,
+    restV: rest.length, restW: rest.reduce(function (n, a) { return n + a.words.length; }, 0),
+  });
+}
+
+/* ═══ Le programme personnel (24/12/2026) ═══
+   Les sourates de la prière dans l'ordre : ce que la personne fait aujourd'hui,
+   ce qui vient demain. Il s'affiche après les questions du début, sur
+   l'accueil, dans la fenêtre Pro et pendant l'essai (une sourate par jour). */
+const HM_PATH = ['fatiha', 'ikhlas', 'falaq', 'nas', 'kawthar', 'asr'];
+const hmDe = function (name) { return (/^[AEIOU]/.test(name) ? 'd’' : 'de ') + name; };
+function hmProgram(data, st) {
+  if (!data || !data.surahs) return null;
+  st = st || cmpLoad();
+  const all = {};
+  const items = HM_PATH.map(function (id) {
+    const s = data.surahs.find(function (x) { return x.id === id; });
+    if (!s) return null;
+    let n = 0;
+    s.ayahs.forEach(function (a) { a.words.forEach(function (w) { all[w.ar] = 1; n += 1; }); });
+    const step = id === 'fatiha' ? cmpFatihaStep(st) : 0;
+    return { id: id, s: s, name: s.name, fr: s.fr, words: n, free: !!s.free, step: step,
+      done: ((st.best || {})[id] || 0) > 0, half: step === 2 };
+  }).filter(Boolean);
+  const next = items.find(function (i) { return !i.done; }) || null;
+  /* Chemin de la prière terminé : la suite est la prochaine sourate du Juz ‘Amma. */
+  const after = next ? null : (data.surahs.find(function (s) { return !((st.best || {})[s.id] > 0); }) || null);
+  return {
+    items: items, next: next, after: after,
+    done: items.filter(function (i) { return i.done; }).length,
+    words: items.reduce(function (n, i) { return n + i.words; }, 0),
+    pct: cmpQuranPct(all, data),
+  };
+}
+
+/* ═══ Quand l'offre s'ouvre d'elle-même (24/12/2026, « un peu plus ferme ») ═══
+   Avant : une seule fois dans la vie du compte. Du 10 au 23/12, 35 des 56 essais
+   venaient de cet unique passage, et 22 de personnes revenues un autre jour, à
+   qui l'offre n'était plus jamais montrée. Désormais : dès la 1re leçon, puis au
+   plus une fois par jour la 1re semaine, puis une fois par semaine. Toujours
+   après une réussite, jamais au milieu d'une leçon. */
+const HM_OFFER_KEY = 'hm_offre_auto_v2';
+function hmOfferState() {
+  let o = null, v1 = 0;
+  try { o = JSON.parse(localStorage.getItem(HM_OFFER_KEY) || 'null'); } catch (e) {}
+  if (o && typeof o === 'object') return o;
+  try { v1 = +localStorage.getItem('hm_offre_auto_v1') || 0; } catch (e) {}
+  return { first: v1, last: v1, day: v1 ? hmDayOf(v1) : '', n: v1 ? 1 : 0 };
+}
+function hmDayOf(t) { const d = new Date(t); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function hmOfferDue() {
+  const o = hmOfferState();
+  if (!o.last) return true;
+  if (o.day === hmDay(0)) return false;
+  return Date.now() - o.first < 8 * 86400000 || Date.now() - o.last > 6.5 * 86400000;
+}
+/* Appelé à chaque fois que l'offre s'affiche, demandée ou non : celui qui vient
+   de la voir en touchant une sourate Pro ne la revoit pas dix secondes après. */
+function hmOfferSeen() {
+  const o = hmOfferState(), now = Date.now();
+  try { localStorage.setItem(HM_OFFER_KEY, JSON.stringify({ first: o.first || now, last: now, day: hmDay(0), n: (o.n || 0) + 1 })); } catch (e) {}
+}
+/* L'offre en une ligne, partout la même : l'essai si la personne y a droit,
+   sinon le vrai prix. Dans l'app, c'est celui de l'App Store (jamais du site). */
+function hmOfferLine() {
+  if (HM_NATIVE) {
+    const p = hmStoreCached();
+    if (p && p.trialDays) return p.trialDays + ' jours gratuits';
+    return p && p.annual ? p.annual + ' par an' : 'Découvrir Héritage Pro';
+  }
+  return PRO_TRIAL_DAYS + ' jours gratuits, puis ' + PRO_ANNUAL + '/an';
 }
 /* Jour LOCAL, pas UTC. Avec toISOString, une partie jouée à 0 h 30 à Paris
    comptait pour la veille : la série se cassait chez ceux qui jouent le soir,
@@ -8410,7 +8588,7 @@ function TestPage({ navigate }) {
 }
 
 function ComprendrePage({ navigate }) {
-  const { isPro, openAuth, user, openQuickCheckout, trialing } = useAuth();
+  const { isPro, openAuth, user, openQuickCheckout, trialing, proReady } = useAuth();
   const [st, setSt] = React.useState(cmpLoad);
   const [mode, setMode] = React.useState('hub'); // hub | discover | play | result
   const [sourate, setSourate] = React.useState(null);
@@ -8509,16 +8687,26 @@ function ComprendrePage({ navigate }) {
   // Toute sourate ouverte (menu, verset du jour, après inscription) et tout
   // changement d'étape (découverte → jeu → résultat) repart du haut.
   React.useLayoutEffect(function () { hmScrollTop(); }, [sourate && sourate.surah, mode]);
-  // « Aujourd'hui » ou une inscription (app) ouvre directement une sourate.
+  // « Aujourd'hui », le programme, une notification ou une inscription ouvre
+  // directement une sourate ({ id } ou { surah }).
+  const [wantTick, setWantTick] = React.useState(0);
+  React.useEffect(function () {
+    function on() { setWantTick(function (n) { return n + 1; }); }
+    window.addEventListener('hm-open', on);
+    return function () { window.removeEventListener('hm-open', on); };
+  }, []);
   React.useEffect(function () {
     // Site : un invité peut écouter et lire librement → on ouvre aussi pour lui.
     if (!data || !hmWantOpen || (HM_NATIVE ? !user : user === undefined)) return;
-    const w = hmWantOpen; hmWantOpen = null;
-    const s = (data.surahs || []).find(function (x) { return x.surah === w.surah; });
+    const w = hmWantOpen;
+    const s = (data.surahs || []).find(function (x) { return w.id ? x.id === w.id : x.surah === w.surah; });
+    // Abonné dont le statut n'est pas encore lu : on attend, sinon il verrait un verrou.
+    if (s && !s.free && user && !isPro && !proReady) return;
+    hmWantOpen = null;
     if (!s) return;
-    setSourate(s); setMode(w.mode === 'play' ? 'play' : 'discover');
+    openSourate(s);
     hmScrollTop();
-  }, [data, user]);
+  }, [data, user, isPro, proReady, wantTick]);
   /* App, essai sans compte : la personne a écouté 2 versets d'Al-Fâtiha, a
      touché « Maintenant, joue » et s'est inscrite. On lance tout de suite la
      partie, sans repasser par le menu (25/11/2026 : la moitié des inscrits ne
@@ -8527,9 +8715,10 @@ function ComprendrePage({ navigate }) {
   React.useLayoutEffect(function () {
     if (!HM_NATIVE || !user || !data || !tasteGateRef.current) return;
     tasteGateRef.current = false;
+    hmWantOpen = null; // la partie promise passe avant une sourate demandée plus tôt
     setShowGate(false);
     const s = (data.surahs || []).find(function (x) { return x.surah === 1; });
-    if (s) { setSourate(s); setMode('play'); hmScrollTop(); }
+    if (s) { setSourate(cmpFatihaPart(s, 1)); setMode('play'); hmScrollTop(); }
   }, [user, data]);
   /* Site (28/11/2026) : « Maintenant, joue » sans compte ouvre l'inscription ;
      une fois inscrit, la partie de CETTE sourate démarre seule. Avant, la
@@ -8556,10 +8745,41 @@ function ComprendrePage({ navigate }) {
     /* 08/12/2026 : la découverte des sourates Pro (audio + sens de chaque mot)
        n'est plus offerte. C'était exactement ce que les gens venaient chercher
        — comprendre — et ils l'avaient sans payer. Al-Fâtiha et le verset du
-       jour restent libres pour goûter. */
-    if (locked) { setShowPro('cmp-sourate-' + s.id); return; }
+       jour restent libres pour goûter.
+       24/12/2026 : le 1er verset est offert (cmpPreviewOf), la suite est Pro. */
+    if (locked) {
+      hmFunnel('avant', s.id);
+      askedRef.current = false;
+      setSourate(cmpPreviewOf(s)); setMode('discover');
+      return;
+    }
     if (trialing && user && !s.free) hmTrialRecord(user.uid, 'surah', s.id);
-    setSourate(s); setMode('discover');
+    setSourate(s.surah === 1 ? cmpFatihaPart(s, cmpFatihaStep(st)) : s); setMode('discover');
+  }
+  /* Fin de l'avant-goût : « la suite » ouvre l'offre. Celui qui repart sans
+     l'avoir demandée la voit une fois, si elle est due (hmOfferDue). */
+  const askedRef = React.useRef(false);
+  function askPro(s) { askedRef.current = true; setShowPro('cmp-sourate-' + s.id); }
+  function leaveDiscover() {
+    const s = sourate;
+    setMode('hub');
+    if (s && s.preview && !isPro && !askedRef.current && hmOfferDue()) setShowPro('cmp-sourate-' + s.id);
+  }
+  // Paiement passé pendant l'avant-goût (site) : la sourate entière s'ouvre.
+  React.useEffect(function () { if (isPro && sourate && sourate.preview && !showPro) resumeAfterPro(); }, [isPro]);
+  /* Le Pro vient de s'ouvrir : on reprend la sourate là où elle s'arrêtait. */
+  function resumeAfterPro() {
+    setShowPro(false);
+    const cur = sourate && sourates.find(function (x) { return x.id === sourate.id; });
+    if (mode === 'discover' && sourate && sourate.preview && cur) {
+      setSourate(Object.assign({}, cur, { startAt: sourate.given || 0 }));
+      hmScrollTop();
+      return;
+    }
+    const m = /^cmp-sourate-(.+)$/.exec(typeof showPro === 'string' ? showPro : '');
+    const p = hmProgram(data, st);
+    const s = m ? sourates.find(function (x) { return x.id === m[1]; }) : p && (p.next ? p.next.s : p.after);
+    if (s) { setSourate(s.surah === 1 ? cmpFatihaPart(s, cmpFatihaStep(st)) : s); setMode('discover'); hmScrollTop(); }
   }
 
   // ── enregistre résultat d'une partie ──
@@ -8579,8 +8799,10 @@ function ComprendrePage({ navigate }) {
     res.wordResults.forEach(function (wr) {
       if (wr.correct) next.words[wr.ar] = Math.min(CMP_MASTER_THRESHOLD + 3, (next.words[wr.ar] || 0) + 1);
     });
-    // Le verset du jour n'est pas une sourate : il ne fixe pas de record.
-    if (!sourate.daily) {
+    // Le verset du jour n'est pas une sourate : il ne fixe pas de record. La
+    // leçon 1 d'Al-Fâtiha non plus : la sourate compte comme faite à la leçon 2.
+    if (sourate.lesson) next.lessons = Object.assign({}, next.lessons, { ['f' + sourate.lesson]: Date.now() });
+    if (!sourate.daily && sourate.lesson !== 1) {
       const prevBest = next.best[sourate.id] || 0;
       if (res.scorePct > prevBest) next.best[sourate.id] = res.scorePct;
     }
@@ -8636,7 +8858,7 @@ function ComprendrePage({ navigate }) {
   if (HM_NATIVE && !user) {
     const fat = sourates.find(function (x) { return x.surah === 1; });
     if (fat) {
-      const taste = Object.assign({}, fat, { ayahs: fat.ayahs.slice(0, 2) });
+      const taste = cmpFatihaPart(fat, 1);
       return shell(
         <>
           <CmpTrialMark />
@@ -8651,15 +8873,15 @@ function ComprendrePage({ navigate }) {
   return shell(
     <>
       {mode === 'hub' && <CmpHub st={st} pct={pct} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} lvl={lvl} isPro={isPro} trialing={trialing} guest={!user} onTest={function(){ navigate('test'); }} onSignup={function(){ openAuth('signup'); }} weeklyId={weeklyId} onOpen={openSourate} onBack={function(){ navigate('home'); }} onPro={function(src){ setShowPro(typeof src === 'string' ? src : true); }} reciter={reciter} onReciter={chooseReciter} daily={daily} onDaily={openDaily} rappel={rappel} onRappel={toggleRappel} rappelNotice={rappelNotice} />}
-      {mode === 'discover' && sourate && <CmpDiscover sourate={sourate} playAyah={playAyah} audioRef={audioRef} preview={!sourate.free && !isPro && sourate.id !== weeklyId} onPlay={function(){
-        if (!sourate.free && !isPro && sourate.id !== weeklyId) { setShowPro(true); return; }
+      {mode === 'discover' && sourate && <CmpDiscover key={sourate.id + (sourate.preview ? '-avant' : '') + (sourate.lesson || '') + (sourate.daily || '')} sourate={sourate} playAyah={playAyah} audioRef={audioRef} preview={!!sourate.preview} onPlay={function(){
+        if (sourate.preview) { askPro(sourate); return; }
         if (guestBlocked) { playAfterAuthRef.current = sourate; setShowGate(true); return; }
         setMode('play');
-      }} onBack={function(){ setMode('hub'); }} />}
+      }} onBack={leaveDiscover} />}
       {mode === 'play' && sourate && <CmpPlay sourate={sourate} st={st} onFinish={function(res){ commitResult(res); window.__cmpLastRes = res; setMode('result'); }} onBack={function(){ setMode('hub'); }} />}
       {mode === 'result' && sourate && <CmpResult res={window.__cmpLastRes} sourate={sourate} st={st} pct={pct} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} lvl={lvl} isPro={isPro} onReplay={function(){ if (guestBlocked) { setShowGate(true); return; } setMode('discover'); }} onHub={function(){ setMode('hub'); }} onPro={function(src){ setShowPro(typeof src === 'string' ? src : true); }} onNext={function(n){ openSourate(n); hmScrollTop(); }} rappel={rappel} onRappel={user ? toggleRappel : null} />}
       {showGate && <GuestGateModal context="comprendre" onClose={function(){ setShowGate(false); }} />}
-      {showPro && <CmpProModal src={typeof showPro === 'string' ? showPro : 'cmp'} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} onClose={function(){ setShowPro(false); }} />}
+      {showPro && <CmpProModal src={typeof showPro === 'string' ? showPro : 'cmp'} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} navigate={navigate} onClose={function(){ setShowPro(false); }} onDone={resumeAfterPro} />}
     </>
   );
 }
@@ -8671,9 +8893,15 @@ function CmpTrialMark() {
 
 // ── HUB ──
 // ── Modal Pro contextuel « Comprendre » — vendu sur le bénéfice, pas sur le verrou ──
-function CmpProModal({ onClose, quranPct, maxQuranPct, sourates, mastered, src }) {
+function CmpProModal({ onClose, onDone, navigate, quranPct, maxQuranPct, sourates, mastered, src }) {
+  // App : une seule fenêtre, avec les prix de l'App Store (voir AppPaywall).
+  if (HM_NATIVE) return <AppPaywall src={src || 'cmp'} onClose={onClose} onDone={onDone} navigate={navigate} />;
+  return <WebCmpProModal onClose={onClose} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} src={src} />;
+}
+function WebCmpProModal({ onClose, quranPct, maxQuranPct, sourates, src }) {
   const { openQuickCheckout } = useAuth();
-  React.useEffect(function () { hmFunnel('vue', src || 'cmp'); }, []);
+  React.useEffect(function () { hmFunnel('vue', src || 'cmp'); hmOfferSeen(); }, []);
+  const asked = /^cmp-sourate-/.test(src || '') ? (sourates || []).find(function (s) { return s.id === src.slice(12); }) : null;
   const [plan, setPlan] = React.useState(hmDefaultPlan());
   const GOLD = '#e6c84a';
   const list = sourates || [];
@@ -8689,7 +8917,7 @@ function CmpProModal({ onClose, quranPct, maxQuranPct, sourates, mastered, src }
       <div className="pro-modal-card pro-sheet" onClick={function (e) { e.stopPropagation(); }} style={{ background: 'linear-gradient(145deg,#0a1f12,#071510)', border: '1px solid rgba(200,167,39,0.35)', borderRadius: 22, maxWidth: 410, width: '100%', textAlign: 'center', boxShadow: '0 0 80px rgba(200,167,39,0.12), 0 40px 60px rgba(0,0,0,0.6)', animation: 'proPop 0.38s cubic-bezier(0.34,1.56,0.64,1)' }}>
         <div className="pro-modal-scroll" style={{ padding: '30px 26px 14px' }}>
         <h2 style={{ fontFamily: 'Cinzel,serif', fontSize: 22, color: '#f0ede6', margin: '0 0 8px', lineHeight: 1.25 }}>
-          Comprends les sourates<br /><span style={{ color: GOLD }}>de ta prière.</span>
+          {asked ? <>Comprends la suite<br /><span style={{ color: GOLD }} translate="no">{hmDe(asked.name)}.</span></> : <>Comprends les sourates<br /><span style={{ color: GOLD }}>de ta prière.</span></>}
         </h2>
         <p style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 13.5, color: 'rgba(240,237,230,0.7)', margin: '0 0 4px', lineHeight: 1.5 }}>
           <span translate="no">Al-Falaq, An-Nâs, Al-Kawthar, Al-‘Asr</span>… celles que tu récites chaque jour, mot à mot.
@@ -8717,8 +8945,9 @@ function CmpProModal({ onClose, quranPct, maxQuranPct, sourates, mastered, src }
         <div className="pro-modal-footer" style={{ padding: '12px 26px 16px' }}>
           <ProBuyButton plan={plan} onClick={function () { onClose(); openQuickCheckout('card', plan); }} />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 10, flexWrap: 'wrap', fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 11, color: 'rgba(240,237,230,0.5)' }}>
-            <span>✓ Annulable en 1 clic</span><span>✓ {HM_REFUND}</span><span>🔒 {HM_NATIVE ? 'App Store' : 'Stripe · Apple Pay'}</span>
+            <span>✓ {HM_REFUND}</span><span>🔒 Stripe · Apple Pay</span>
           </div>
+          <p style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10.5, color: 'rgba(240,237,230,0.42)', margin: '-2px 0 8px' }}>{HM_SUPPORT}</p>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(240,237,230,0.32)', fontSize: 13, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
             Plus tard
           </button>
@@ -8864,6 +9093,7 @@ function CmpHub({ st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro
           const locked = !s.free && !isPro && !weekly;
           const total = s.ayahs.reduce(function (n, a) { return n + a.words.length; }, 0);
           const best = st.best[s.id] || 0;
+          const step = s.surah === 1 && st.xp > 0 ? cmpFatihaStep(st) : 0;
           return (
             <button key={s.id} onClick={function(){ onOpen(s); }} style={{ textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16, background: locked ? 'linear-gradient(160deg,rgba(200,167,39,0.05),rgba(255,255,255,0.01))' : 'linear-gradient(160deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015))', border: '1px solid ' + (locked ? 'rgba(200,167,39,0.18)' : 'rgba(200,167,39,0.3)'), borderRadius: 18, padding: '18px 20px', fontFamily: 'inherit', position: 'relative' }}>
               <div style={{ width: 52, height: 52, flexShrink: 0, borderRadius: 14, background: locked ? 'rgba(200,167,39,0.1)' : 'linear-gradient(135deg,#a8801a,#6d4f08)', border: locked ? '1px solid rgba(200,167,39,0.3)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: locked ? 20 : 22, fontWeight: 900, color: locked ? GOLD : '#fff' }}>{locked ? '🔒' : s.surah}</div>
@@ -8878,7 +9108,7 @@ function CmpHub({ st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro
                       le cadeau passe inaperçu et ne ramène personne lundi. */}
                   {weekly && <span style={{ fontSize: 9, fontWeight: 900, letterSpacing: '0.1em', color: '#fff', background: 'linear-gradient(135deg,#1f9455,#0d5730)', padding: '2px 8px', borderRadius: 999 }}>CETTE SEMAINE</span>}
                 </div>
-                <div style={{ fontSize: 13, color: 'rgba(240,237,230,0.5)' }}>{s.fr} · {total} mots{best > 0 ? ' · record ' + best + '%' : ''}</div>
+                <div style={{ fontSize: 13, color: 'rgba(240,237,230,0.5)' }}>{s.fr} · {total} mots{best > 0 ? ' · record ' + best + '%' : step ? ' · leçon ' + step + ' sur 2' : locked ? ' · 1er verset offert' : ''}</div>
               </div>
               <span style={{ color: '#e6c84a', fontSize: 22 }}>›</span>
             </button>
@@ -8891,7 +9121,7 @@ function CmpHub({ st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro
           <span style={{ fontSize: 24 }}>🔓</span>
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: 14.5, color: '#f0ede6', fontWeight: 800 }}>Débloque les {list.filter(function(s){return !s.free;}).length} sourates restantes — jusqu'à {cmpFmt(maxQuranPct)}% du Coran</span>
-            <span style={{ display: 'block', fontSize: 12, color: GOLD, fontWeight: 700 }}>{PRO_ANNUAL}/an · {PRO_PER_DAY} par jour · sans engagement</span>
+            <span style={{ display: 'block', fontSize: 12, color: GOLD, fontWeight: 700 }}>{hmOfferLine()}</span>
           </span>
           <span style={{ color: GOLD, fontSize: 20 }}>›</span>
         </button>
@@ -8907,7 +9137,7 @@ function CmpHubOffer({ list, maxQuranPct, onPro }) {
       <span style={{ fontSize: 22 }}>🔓</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 14.5, color: '#f0ede6', fontWeight: 800 }}>Débloque les {list.filter(function(s){return !s.free;}).length} autres sourates — jusqu'à {cmpFmt(maxQuranPct)}% du Coran</span>
-        <span style={{ display: 'block', fontSize: 12, color: '#e6c84a', fontWeight: 700 }}>{hmPromoOn() ? PRO_MONTHLY + '/mois jusqu’à dimanche · puis ' + PRO_MONTHLY_NEXT : PRO_EQ_MONTH + '/mois en annuel · sans engagement'}</span>
+        <span style={{ display: 'block', fontSize: 12, color: '#e6c84a', fontWeight: 700 }}>{hmOfferLine()}</span>
       </span>
       <span style={{ color: '#e6c84a', fontSize: 20 }}>›</span>
     </button>
@@ -8923,7 +9153,7 @@ function CmpHubOffer({ list, maxQuranPct, onPro }) {
    qui fait le lien entre le son récité et le sens. */
 function CmpDiscover({ sourate, playAyah, audioRef, onPlay, onBack, preview }) {
   const GOLD = '#e6c84a';
-  const [ai, setAi] = React.useState(0);
+  const [ai, setAi] = React.useState(sourate.startAt || 0);
   const [revealed, setRevealed] = React.useState(0); // nb de mots révélés sur l'ayah courant
   const [playing, setPlaying] = React.useState(false);
   const [auto, setAuto] = React.useState(false);     // lecture continue verset après verset
@@ -9035,16 +9265,16 @@ function CmpDiscover({ sourate, playAyah, audioRef, onPlay, onBack, preview }) {
     <div style={{ maxWidth: 640, margin: '0 auto', padding: (HM_APPUI ? '10px' : '72px') + ' 16px calc(96px + var(--cookiebar, 0px) + env(safe-area-inset-bottom, 0px))' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'rgba(240,237,230,0.5)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', padding: '6px 0' }}>← Retour</button>
-        <span style={{ fontSize: 13, color: 'rgba(240,237,230,0.5)' }}>{sourate.daily ? <>☀️ Verset du jour · <span translate="no">{sourate.name}</span>, {ayah.n}</> : <><span translate="no">{sourate.name}</span> · verset {ayah.n}/{total}</>}</span>
+        <span style={{ fontSize: 13, color: 'rgba(240,237,230,0.5)' }}>{sourate.daily ? <>☀️ Verset du jour · <span translate="no">{sourate.name}</span>, {ayah.n}</> : <><span translate="no">{sourate.name}</span> · verset {sourate.lesson ? ai + 1 : ayah.n}/{preview ? total + sourate.restV : total}</>}</span>
       </div>
       {/* Avancement dans la sourate */}
       <div style={{ height: 4, background: 'rgba(255,255,255,0.07)', borderRadius: 4, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: ((ai + (allRevealed ? 1 : 0.5)) / total * 100) + '%', background: 'linear-gradient(90deg,#a8801a,' + GOLD + ')', borderRadius: 4, transition: 'width .6s cubic-bezier(0.4,0,0.2,1)' }} />
+        <div style={{ height: '100%', width: ((ai + (allRevealed ? 1 : 0.5)) / (preview ? total + sourate.restV : total) * 100) + '%', background: 'linear-gradient(90deg,#a8801a,' + GOLD + ')', borderRadius: 4, transition: 'width .6s cubic-bezier(0.4,0,0.2,1)' }} />
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', margin: '12px 0 14px' }}>
         <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: GOLD, margin: 0 }}>
-          {preview ? '✦ Aperçu Pro · découverte offerte' : 'Découverte · écoute & lis'}
+          {preview ? (total > 1 ? '✦ ' + total + ' premiers versets offerts' : '✦ 1er verset offert') : sourate.lesson ? 'Leçon ' + sourate.lesson + ' · écoute & lis' : 'Découverte · écoute & lis'}
         </p>
         <button onClick={toggleAuto} aria-pressed={auto} style={{ fontSize: 12, fontWeight: 800, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', color: auto ? '#06170d' : GOLD, background: auto ? GOLD : 'rgba(200,167,39,0.08)', border: '1px solid rgba(200,167,39,0.45)' }}>
           {auto ? '■ Lecture continue' : '↻ Lecture continue'}
@@ -9087,6 +9317,19 @@ function CmpDiscover({ sourate, playAyah, audioRef, onPlay, onBack, preview }) {
         <p style={{ fontSize: 12, color: 'rgba(240,237,230,0.4)', margin: '8px 0 0' }}>Touche un mot pour l'entendre seul.</p>
       </div>
 
+      {/* Avant-goût : la suite est là, on la devine. */}
+      {preview && last && sourate.teaser && (
+        <button onClick={onPlay} style={{ position: 'relative', display: 'block', width: '100%', overflow: 'hidden', padding: '16px 14px 14px', borderRadius: 18, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', background: 'linear-gradient(160deg,rgba(230,200,74,0.10),rgba(255,255,255,0.015))', border: '1px solid rgba(230,200,74,0.32)', opacity: allRevealed ? 1 : 0, transition: 'opacity .6s .25s' }}>
+          <span aria-hidden="true" style={{ display: 'flex', flexWrap: 'wrap', flexDirection: 'row-reverse', justifyContent: 'center', gap: 8, filter: 'blur(6px)', opacity: 0.75, maxHeight: 74, overflow: 'hidden' }}>
+            {sourate.teaser.words.slice(0, 6).map(function (w, k) {
+              return <span key={k} style={{ display: 'inline-flex', flexDirection: 'column', gap: 2, padding: '4px 8px' }}><span lang="ar" style={{ fontFamily: 'Amiri,Georgia,serif', fontSize: 25, color: '#f7eecb', lineHeight: 1.2, direction: 'rtl' }}>{w.ar}</span><span style={{ fontSize: 11.5, color: GOLD }}>{w.fr}</span></span>;
+            })}
+          </span>
+          <span style={{ display: 'block', marginTop: 10, fontSize: 14.5, fontWeight: 800, color: '#f0ede6' }}>La suite <span translate="no">{hmDe(sourate.name)}</span></span>
+          <span style={{ display: 'block', marginTop: 2, fontSize: 12.5, fontWeight: 600, color: 'rgba(240,237,230,0.6)' }}>{sourate.restV} verset{sourate.restV > 1 ? 's' : ''} · {sourate.restW} mots à comprendre</span>
+        </button>
+      )}
+
       {/* Contrôles */}
       {/* Barre FIXE, pas sticky : html et body ont overflow-x:hidden, ce qui fait
           du body le conteneur de défilement et rend position:sticky inopérant.
@@ -9102,7 +9345,7 @@ function CmpDiscover({ sourate, playAyah, audioRef, onPlay, onBack, preview }) {
           <button onClick={function(){ setAi(ai + 1); }} style={{ flex: 1, padding: '15px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>Verset suivant →</button>
         ) : (
           <button onClick={onPlay} style={{ flex: 1, padding: '15px', borderRadius: 16, border: 'none', background: preview ? 'linear-gradient(135deg,#a8801a,#6d4f08)' : 'linear-gradient(135deg,#1f9455,#0d5730)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {preview ? '🔓 Débloquer pour jouer →' : '🎮 Maintenant, joue →'}
+            {preview ? 'Verset suivant →' : '🎮 Maintenant, joue →'}
           </button>
         )}
       </div>
@@ -9126,7 +9369,7 @@ const CMP_KINDS = ['ar2fr', 'listen', 'fr2ar', 'fill'];
 function cmpBuildQuestions(sourate, known) {
   known = known || {};
   const seen = {};
-  const words = [];
+  let words = [];
   sourate.ayahs.forEach(function (a) {
     a.words.forEach(function (w, wi) {
       if (seen[w.ar]) return;
@@ -9134,6 +9377,9 @@ function cmpBuildQuestions(sourate, known) {
       words.push({ ar: w.ar, fr: w.fr, tr: w.tr, s: sourate.surah, a: a.n, p: wi + 1, at: wi, verse: a.words.map(function (x) { return x.ar; }) });
     });
   });
+  /* Leçon courte : pas de question sur le mot « Allah », tout le monde le
+     connaît. Quatre questions, quatre vrais apprentissages. */
+  if (sourate.lesson === 1) words = words.filter(function (w) { return w.fr !== 'Allah'; });
   /* Les distracteurs viennent de la sourate elle-même quand elle est assez
      riche (plus exigeant : les mots se ressemblent). Les sourates très courtes
      (Al-Kawthar : 10 mots) n'offrent pas 3 mauvaises réponses crédibles — on
@@ -9148,7 +9394,7 @@ function cmpBuildQuestions(sourate, known) {
   }
   // Tri stable : à connaissance égale, l'ordre mélangé est conservé.
   const ordered = cmpShuffle(words).sort(function (x, y) { return (known[x.ar] || 0) - (known[y.ar] || 0); });
-  return ordered.slice(0, Math.min(8, words.length)).map(function (w, idx) {
+  return ordered.slice(0, Math.min(sourate.nq || 8, words.length)).map(function (w, idx) {
     let kind = CMP_KINDS[idx % CMP_KINDS.length];
     if (kind === 'fill' && w.verse.length < 2) kind = 'ar2fr';
     // Ni deux propositions au même sens, ni deux graphies d'un même mot :
@@ -9156,8 +9402,10 @@ function cmpBuildQuestions(sourate, known) {
     const usedFr = {}, usedAr = {};
     usedFr[w.fr] = 1; usedAr[cmpNorm(w.ar)] = 1;
     const distract = [];
+    // Toute première leçon : pas « le Tout-Miséricordieux » contre « le Très-Miséricordieux ».
+    const twin = sourate.lesson === 1 && /Miséricordieux$/.test(w.fr);
     cmpShuffle(pool).forEach(function (x) {
-      if (distract.length >= 3) return;
+      if (distract.length >= 3 || (twin && /Miséricordieux$/.test(x.fr))) return;
       const n = cmpNorm(x.ar);
       if (usedFr[x.fr] || usedAr[n]) return;
       usedFr[x.fr] = 1; usedAr[n] = 1;
@@ -9399,29 +9647,21 @@ function CmpRappelAsk({ rappel, onRappel }) {
 }
 
 function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro, onReplay, onHub, onPro, onNext, rappel, onRappel }) {
-  const { openQuickCheckout } = useAuth();
+  const { openPaywall } = useAuth();
   const GOLD = '#e6c84a';
   const GREEN = '#4ade80';
   const list = sourates || [];
-  /* Une seule fois dans la vie du compte (sur cet appareil) : après la 2e
-     partie terminée, l'offre s'ouvre d'elle-même, 1,5 s après le score — le
-     temps de voir son résultat. Fermer suffit, elle ne revient pas. C'est le
-     seul affichage non demandé ; tout le reste attend un clic. */
+  /* L'offre s'ouvre d'elle-même 1,8 s après le score, le temps de voir son
+     résultat : dès la 1re leçon, puis selon la cadence de hmOfferDue (une fois
+     par jour au plus). Fermer suffit. */
   React.useEffect(function () {
     if (isPro) return;
     hmFunnel('vue', 'carte-resultat');
-    /* L'essai de 7 jours est offert dès la 1re partie terminée — il ne coûte
-       rien sur le moment, c'est le meilleur argument, et la plupart des gens
-       partaient avant la 2e sourate. App depuis le 27/11/2026, site depuis le
-       28/11 (avant : 2e partie). */
-    if ((st.plays || 0) < 1) return;
-    var deja = false;
-    try { deja = !!localStorage.getItem('hm_offre_auto_v1'); } catch (e) {}
-    if (deja) return;
-    try { localStorage.setItem('hm_offre_auto_v1', String(Date.now())); } catch (e) {}
+    if ((st.plays || 0) < 1 || !hmOfferDue()) return;
+    const src = hmOfferState().n ? 'auto-jour' : 'auto-1re-partie';
     var t = setTimeout(function () {
-      if (HM_NATIVE) { hmFunnel('vue', 'auto-1re-partie'); openQuickCheckout('card', 'annual'); }
-      else onPro('auto-1re-partie');
+      if (HM_NATIVE) { hmFunnel('vue', src); openPaywall(src); }
+      else onPro(src);
     }, 1800);
     return function () { clearTimeout(t); };
   }, []);
@@ -9432,8 +9672,9 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
     if (!HM_NATIVE || !res || res.scorePct < 80 || (st.plays || 0) < 3) return;
     if (!(window.HMNative && window.HMNative.requestReview)) return;
     var now = Date.now(), last = 0, offre = 0;
-    try { last = +localStorage.getItem('hm_review_ask_v1') || 0; offre = +localStorage.getItem('hm_offre_auto_v1') || 0; } catch (e) {}
-    if (now - last < 60 * 86400000 || now - offre < 60000) return;
+    try { last = +localStorage.getItem('hm_review_ask_v1') || 0; offre = hmOfferState().last || 0; } catch (e) {}
+    // Jamais le même jour que l'offre : ni juste avant (elle est due), ni juste après.
+    if (now - last < 60 * 86400000 || now - offre < 3600000 || (!isPro && hmOfferDue())) return;
     var t = setTimeout(function () {
       try { localStorage.setItem('hm_review_ask_v1', String(Date.now())); } catch (e) {}
       window.HMNative.requestReview();
@@ -9452,14 +9693,19 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
      sont offerts, et dont le jeu ouvre l'offre Pro — au moment où l'on a envie
      de continuer, pas sur une bannière. */
   const idx = list.findIndex(function (x) { return x.id === sourate.id; });
-  // Après le verset du jour, la suite naturelle est sa sourate entière.
-  /* 27/11/2026 : après Al-Fâtiha on proposait Al-Ikhlâs (gratuite). Les inscrits
-     faisaient 1 à 3 parties et partaient sans jamais croiser la première
-     sourate payante. Al-Falaq, récitée dans la prière, vient maintenant juste
-     après : écoute offerte, le jeu ouvre l'offre au moment où l'envie est là.
-     Al-Ikhlâs reste gratuite dans le menu. */
-  const falaq = sourate.id === 'fatiha' ? list.find(function (x) { return x.id === 'falaq'; }) : null;
-  const next = sourate.daily ? (list.find(function (x) { return x.id === sourate.parentId; }) || null) : (falaq || (idx >= 0 ? list[idx + 1] : null));
+  /* 24/12/2026 : la suite est celle du programme (hmProgram). Leçon 1 d'Al-Fâtiha
+     → leçon 2 (gratuite) → les sourates de la prière, dans l'ordre → le reste du
+     Juz ‘Amma. Une sourate Pro s'ouvre sur son 1er verset offert.
+     Après le verset du jour, la suite naturelle est sa sourate entière, sauf
+     pour celui qui n'a pas fini Al-Fâtiha : elle est gratuite, et c'est la base. */
+  const prog = hmProgram(cmpDataCache, st);
+  const progNext = prog ? (prog.next ? prog.next.s : prog.after) : null;
+  const fatStep = cmpFatihaStep(st);
+  const next = sourate.lesson === 1 || (sourate.daily && fatStep)
+    ? cmpFatihaPart(list.find(function (x) { return x.surah === 1; }), sourate.lesson === 1 ? 2 : fatStep)
+    : sourate.daily ? (list.find(function (x) { return x.id === sourate.parentId; }) || null)
+    : HM_PATH.indexOf(sourate.id) >= 0 ? (progNext && progNext.id !== sourate.id ? progNext : list[idx + 1] || null)
+    : idx >= 0 ? list[idx + 1] || null : null;
   const streakNow = cmpLiveStreak(st);
   const nextLocked = !!(next && !next.free && !isPro);
   const nextWords = next ? next.ayahs.reduce(function (n, a) { return n + a.words.length; }, 0) : 0;
@@ -9478,7 +9724,7 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
       <h2 style={{ fontFamily: 'Cinzel,serif', fontWeight: 700, fontSize: 'clamp(24px, 7vw, 30px)', color: '#f0ede6', margin: '0 0 4px' }}>
         {perfect ? 'Parfait, mâ shâ Allah !' : res.scorePct >= 60 ? 'Bien joué !' : 'Continue, tu progresses'}
       </h2>
-      <p style={{ fontSize: 15, color: 'rgba(240,237,230,0.55)', margin: '0 0 18px' }}>{sourate.daily ? '☀️ Verset du jour · ' : ''}<span translate="no">{sourate.name}</span> · {res.correct}/{res.total} bonnes réponses</p>
+      <p style={{ fontSize: 15, color: 'rgba(240,237,230,0.55)', margin: '0 0 18px' }}>{sourate.daily ? '☀️ Verset du jour · ' : ''}<span translate="no">{sourate.name}</span>{sourate.lesson ? ', leçon ' + sourate.lesson : ''} · {res.correct}/{res.total} bonnes réponses</p>
 
       {/* Verset du jour : la semaine et le rendez-vous de demain, avant tout le reste.
           C'est la raison de revenir ; le reste de l'écran est le même qu'après une sourate. */}
@@ -9522,9 +9768,9 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
           <button onClick={function () { onNext(next); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', padding: '15px 18px', borderRadius: 18, border: 'none', cursor: 'pointer', fontFamily: 'inherit', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', boxShadow: '0 8px 28px rgba(168,128,26,0.35), 0 1px 0 rgba(255,255,255,0.22) inset' }}>
             <span style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 14, background: 'rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 900, color: '#fff' }}>{next.surah}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)' }}>{sourate.daily ? 'Toute la sourate' : 'Sourate suivante'}</span>
+              <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)' }}>{next.lesson ? (next.lesson === 2 ? 'Leçon 2 · la suite' : 'Leçon ' + next.lesson) : sourate.daily ? 'Toute la sourate' : 'Sourate suivante'}</span>
               <span translate="no" style={{ display: 'block', fontSize: 18, fontWeight: 900, color: '#fff', lineHeight: 1.25 }}>{next.name}</span>
-              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{next.fr} · {nextWords} mots{nextLocked ? ' · écoute offerte' : ''}</span>
+              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{next.lesson ? next.ayahs.length + ' versets' : next.fr} · {nextWords} mots{nextLocked ? ' · 1er verset offert' : ''}</span>
             </span>
             <span style={{ fontSize: 24, fontWeight: 900, color: '#fff' }}>→</span>
           </button>
@@ -9540,7 +9786,7 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
           <span style={{ fontSize: 20 }}>🔓</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 14, color: '#f0ede6', fontWeight: 800 }}>Comprends les sourates de ta prière</span>
-            <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(240,237,230,0.6)' }}><span translate="no">Al-Falaq, An-Nâs, Al-Kawthar, Al-‘Asr</span>… · <span style={{ color: GOLD, fontWeight: 700 }}>{hmPromoOn() ? PRO_MONTHLY + '/mois jusqu’à dimanche' : PRO_EQ_MONTH + '/mois en annuel'}</span></span>
+            <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(240,237,230,0.6)' }}><span translate="no">Al-Ikhlâs, Al-Falaq, An-Nâs</span>… · <span style={{ color: GOLD, fontWeight: 700 }}>{hmOfferLine()}</span></span>
           </span>
           <span style={{ color: GOLD, fontSize: 20 }}>›</span>
         </button>
@@ -9571,7 +9817,7 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <button onClick={onReplay} style={next
           ? { padding: '14px', borderRadius: 16, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)', color: '#f0ede6', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }
-          : { padding: '16px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>Rejouer cette sourate</button>
+          : { padding: '16px', borderRadius: 16, border: 'none', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{sourate.lesson ? 'Rejouer cette leçon' : sourate.daily ? 'Rejouer ce verset' : 'Rejouer cette sourate'}</button>
         <button onClick={share} style={{ padding: '14px', borderRadius: 16, border: '1px solid rgba(200,167,39,0.4)', background: 'rgba(200,167,39,0.08)', color: '#e6c84a', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>📤 Partager ma progression</button>
         <button onClick={onHub} style={{ padding: '12px', borderRadius: 16, border: 'none', background: 'none', color: 'rgba(240,237,230,0.5)', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Retour au menu</button>
       </div>
@@ -9652,11 +9898,9 @@ function hmNotifPref() {
    l'heure du rappel choisie. Lu à chaque ouverture, donc toujours à jour. */
 function hmTrialInfo() {
   let words = 0;
-  try {
-    const st = cmpLoad();
-    words = Object.keys(st.words || {}).filter(function (w) { return (st.words[w] || 0) >= CMP_MASTER_THRESHOLD; }).length;
-  } catch (e) {}
-  return { words: words, hour: hmNotifPref().hour, goal: (hmOnboard() || {}).goal || '' };
+  try { words = cmpLearnedCount(cmpLoad().words); } catch (e) {}
+  const p = hmStoreCached();
+  return { words: words, hour: hmNotifPref().hour, goal: (hmOnboard() || {}).goal || '', price: (p && p.annual) || '' };
 }
 function hmAppScheduleDaily() {
   const pref = hmNotifPref();
@@ -9672,14 +9916,40 @@ function hmAppScheduleDaily() {
     cmpLoadData().catch(function () { return null; }),
     invLoadData().catch(function () { return null; }),
   ]).then(function (r) {
+    const trial = r[0] ? hmTrialNow() : null;
+    const plan = trial ? hmNotifTrial(r[0], st, trial, streak) : null;
     return window.HMNative.scheduleDaily({
       hour: pref.hour, minute: 0,
       streak: streak,
-      doneToday: !!(st.daily && st.daily[today] != null),
-      bodies: hmNotifDailyBodies(r[0], streak),
+      doneToday: plan ? st.lastDay === today : !!(st.daily && st.daily[today] != null),
+      bodies: plan ? plan.bodies : hmNotifDailyBodies(r[0], streak),
+      titles: plan ? plan.titles : null,
+      routes: plan ? plan.routes : null,
       invs: hmNotifInvs(r[1]),
     });
   }).catch(function () { return false; });
+}
+/* Pendant l'essai (24/12/2026), le rappel quotidien porte la sourate du jour
+   du programme. Deux essais sur seize avaient vraiment servi au 14/12 : celui
+   qui comprend une sourate de sa prière par jour sait ce qu'il garde. */
+function hmNotifTrial(data, st, trial, streak) {
+  const p = hmProgram(data, st);
+  const best = st.best || {};
+  const todo = p.items.filter(function (i) { return !i.done; }).map(function (i) { return i.s; })
+    .concat(data.surahs.filter(function (s) { return HM_PATH.indexOf(s.id) < 0 && !(best[s.id] > 0); }));
+  const daily = hmNotifDailyBodies(data, streak);
+  const out = { titles: [], bodies: [], routes: [] };
+  const shift = st.lastDay === hmDay(0) ? 1 : 0;
+  for (let i = 0; i < 7; i++) {
+    const at = new Date(); at.setDate(at.getDate() + i);
+    const s = i >= shift ? todo[i - shift] : null;
+    if (!s || at >= trial.end || trial.day + i > 7) { out.titles.push(null); out.bodies.push(daily[i]); out.routes.push(null); continue; }
+    const n = s.ayahs.reduce(function (k, a) { return k + a.words.length; }, 0);
+    out.titles.push('Jour ' + (trial.day + i) + ' · ' + s.name);
+    out.bodies.push(HM_PATH.indexOf(s.id) >= 0 ? 'Une sourate de ta prière : ' + n + ' mots à comprendre aujourd’hui.' : n + ' mots à comprendre, un par un.');
+    out.routes.push('comprendre/' + s.id);
+  }
+  return out;
 }
 function hmNotifDailyBodies(data, streak) {
   if (!data) return null;
@@ -9844,7 +10114,7 @@ function useInvAudio(item, onWord) {
 }
 
 function InvocationsPage({ navigate, invId }) {
-  const { user, isPro, openAuth } = useAuth();
+  const { user, isPro, openAuth, proReady } = useAuth();
   const [data, setData] = React.useState(invDataCache);
   const [err, setErr] = React.useState(false);
   const [st, setSt] = React.useState(invLoad);
@@ -9872,13 +10142,30 @@ function InvocationsPage({ navigate, invId }) {
     return function () { off = true; };
   }, [user]);
 
+  /* « Je la connais » sans compte : l'inscription s'ouvre, puis l'invocation est
+     notée toute seule. Et comme après une leçon, la réussite ouvre l'offre si
+     elle est due (hmOfferDue) : les gens qui ouvrent une invocation prennent
+     l'essai trois fois plus que les autres (11,9 % contre 3,7 %, 10-23/12). */
+  const wantLearn = React.useRef('');
+  const [offer, setOffer] = React.useState(false);
+  React.useEffect(function () {
+    if (!user || !wantLearn.current) return;
+    const id = wantLearn.current; wantLearn.current = '';
+    setLearned(id, true);
+  }, [user]);
+  React.useEffect(function () {
+    if (!offer || !proReady) return;
+    if (isPro || !hmOfferDue()) { setOffer(false); return; }
+    const t = setTimeout(function () { setOffer(false); hmFunnel('vue', 'auto-invocation'); setGate('auto-invocation'); }, 1500);
+    return function () { clearTimeout(t); };
+  }, [offer, proReady, isPro]);
   function setLearned(id, on) {
-    if (!user) { openAuth('signup'); return; }
+    if (!user) { wantLearn.current = id; openAuth('signup'); return; }
     const next = { learned: Object.assign({}, st.learned) };
     if (on) next.learned[id] = Date.now(); else delete next.learned[id];
     setSt(next);
     invSave(next, user);
-    if (on) hmFunnel('inv_appris', id);
+    if (on) { hmFunnel('inv_appris', id); setOffer(true); }
   }
 
   const shell = function (children) {
@@ -9886,7 +10173,7 @@ function InvocationsPage({ navigate, invId }) {
       <div style={{ minHeight: '100vh', background: HM_APPUI ? 'transparent' : 'radial-gradient(ellipse at 50% 0%, #0a1f12 0%, #050f09 45%, #03070a 100%)', fontFamily: "'Plus Jakarta Sans',sans-serif", paddingBottom: 70, color: '#f0ede6' }}>
         <Navbar navigate={navigate} />
         {children}
-        {gate && <ProGateModal reason="invocations" navigate={navigate} onClose={function () { setGate(false); }} />}
+        {gate && <ProGateModal reason="invocations" src={typeof gate === 'string' ? gate : null} navigate={navigate} onClose={function () { setGate(false); }} />}
       </div>
     );
   };
@@ -9976,7 +10263,7 @@ function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
         <button onClick={onPro} style={{ width: '100%', margin: '10px 0 6px', padding: '15px 16px', borderRadius: 16, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', boxShadow: '0 8px 26px rgba(168,128,26,0.3)', display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: 15.5, fontWeight: 900, color: '#fff' }}>Les {items.length} invocations avec Pro</span>
-            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>Une invocation pour chaque moment de ta vie, apprise par cœur</span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }}>Une pour chaque moment de ta vie · {hmOfferLine()}</span>
           </span>
           <span style={{ fontSize: 20, fontWeight: 900, color: '#fff' }}>→</span>
         </button>
@@ -10045,6 +10332,7 @@ function InvDetail({ item, locked, learned, guest, onLearned, onPro, onBack, onN
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', background: 'rgba(5,15,9,0.35)', borderRadius: 20 }}>
             <p style={{ fontSize: 15, fontWeight: 800, color: '#f0ede6', margin: '0 0 12px', lineHeight: 1.45 }}>Cette invocation fait partie de Pro</p>
             <button onClick={onPro} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '13px 22px', borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(168,128,26,0.35)' }}>Débloquer les 25 invocations</button>
+            <p style={{ fontSize: 12.5, fontWeight: 700, color: GOLD, margin: '10px 0 0' }}>{hmOfferLine()}</p>
           </div>
         )}
       </div>
@@ -10142,13 +10430,19 @@ function AppTabBar({ page, navigate }) {
 let hmWantDaily = false;
 /* Même principe pour une sourate : la première leçon (Al-Fâtiha) depuis
    « Aujourd'hui », ou juste après une inscription. */
-let hmWantOpen = null; // { surah: 1, mode: 'discover' | 'play' }
+let hmWantOpen = null; // { surah: 1 } ou { id: 'falaq' }
+/* Une notification mène à une sourate précise : « comprendre/falaq ». */
+function hmRoute(h) {
+  const m = /^comprendre\/([a-z]+)$/.exec(h || '');
+  if (m) { hmWantOpen = { id: m[1] }; return 'comprendre'; }
+  return h || 'home';
+}
 
 /* Essai sans compte dans l'app (24/11/2026, choix d'Ayoub). Apple refuse
    qu'un compte soit exigé avant d'avoir pu essayer (règle 5.1.1 v) ; Ayoub ne
    veut pas qu'on puisse tout faire sans compte. Donc UN essai par activité et
    par téléphone, une fois pour toutes (pas chaque jour) : 1 manche de Blind
-   Test, 1 question de quiz, 2 versets d'Al-Fâtiha, le Test Fâtiha. Rien n'est
+   Test, 1 question de quiz, la leçon 1 d'Al-Fâtiha, le Test Fâtiha. Rien n'est
    enregistré sans compte. `hmTrialLive` laisse finir l'essai en cours : on ne
    ferme la porte qu'en revenant sur l'activité. */
 const HM_APP_TRIAL_KEY = 'hm_app_trial_v1';
@@ -10490,7 +10784,7 @@ function AppProfile({ navigate }) {
         const off = Object.assign({}, next, { on: false });
         try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
         setNotif(off);
-        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage ☾.');
+        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage Musulman.');
       } else setNotifMsg(next.on ? 'C\'est noté : rappel chaque jour à ' + next.hour + ' h, sauf si tu as déjà fait ton verset.' : '');
     });
   }
@@ -10516,7 +10810,7 @@ function AppProfile({ navigate }) {
     const all = Object.keys(forms);
     const known = all.filter(function (k) { return (st.words[k] || 0) >= 1; }).length;
     return { id: s.id, name: s.name, total: all.length, known: known, best: st.best[s.id] || 0 };
-  }).filter(function (r) { return r.best > 0; });
+  }).filter(function (r) { return r.best > 0 || (r.id === 'fatiha' && st.lessons && st.lessons.f1); });
 
   // Quiz, catégorie par catégorie et niveau par niveau.
   const LV = [{ id: 'debutant', label: 'Débutant' }, { id: 'amateur', label: 'Amateur' }, { id: 'avance', label: 'Avancé' }];
@@ -10549,6 +10843,7 @@ function AppProfile({ navigate }) {
         </div>
         {isPro && <span className="app-id-pro">PRO</span>}
       </div>
+      <AppBilling />
 
       <AppPanel pct={pct} ringTop={pct + '%'} ringSub={<>du vocabulaire<br />Juz ‘Amma</>}
         line={<>Niveau {lvl.n} · <b>{lvl.title}</b></>}
@@ -10636,10 +10931,11 @@ function AppProfile({ navigate }) {
           {!HM_NATIVE && <WebSubManage />}
         </div>
       ) : (
-        <button className="app-pro" onClick={function () { openQuickCheckout(); }}>
+        <button className="app-pro" onClick={function () { hmFunnelLast = 'profil'; openQuickCheckout(); }}>
           <div>
             <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: '#e6c84a' }}>HÉRITAGE PRO</div>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f0ede6', marginTop: 3 }}>Les 38 sourates du Juz ‘Amma, sans limite</div>
+            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f0ede6', marginTop: 3 }}>Toutes les sourates et les 25 invocations</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#e6c84a', marginTop: 2 }}>{hmOfferLine()}</div>
           </div>
           <span aria-hidden="true" style={{ color: '#e6c84a', fontSize: 20 }}>→</span>
         </button>
@@ -10819,7 +11115,7 @@ const APP_HOME_CSS = `
 .ah-pro:active { transform:scale(.985); }
 .ah-pro-eye { position:relative; font:900 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:.16em; color:#e6c84a; }
 .ah-pro-t { position:relative; font:700 22px/1.2 Cinzel,serif; margin:7px 0 5px; }
-.ah-pro-t span { color:#e6c84a; }
+.ah-pro-t span { color:#e6c84a; white-space:nowrap; }
 .ah-pro-s { position:relative; font:600 13px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.66); }
 .ah-scale { position:relative; height:12px; border-radius:6px; background:rgba(255,255,255,0.08); margin:20px 12px 10px 0; }
 .ah-scale-free { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:rgba(255,255,255,0.16); }
@@ -10849,8 +11145,143 @@ const APP_HOME_CSS = `
 .ah-ask-no { padding:12px 14px; border-radius:12px; cursor:pointer; font:700 13.5px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.6); background:none; border:1px solid rgba(255,255,255,0.12); }
 .ah-ask-msg { margin:0 0 14px; font:700 13px/1.5 'Plus Jakarta Sans',sans-serif; color:#86efac; }
 
+/* ── Programme, bandeau paiement, premiers écrans, fenêtre Pro (1.0.3) ── */
+.hp { position:relative; display:flex; justify-content:space-between; gap:2px; }
+.hp::before { content:''; position:absolute; left:8%; right:8%; top:18px; height:2px; background:rgba(230,200,74,0.22); }
+.hp-i { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; background:none; border:0; padding:0; font-family:inherit; color:rgba(240,237,230,0.55); }
+button.hp-i { cursor:pointer; }
+.hp-n { width:36px; height:36px; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font:800 13px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.7); background:#12261b; border:1.5px solid rgba(230,200,74,0.3); }
+.hp-l { font:700 10.5px/1.2 'Plus Jakarta Sans',sans-serif; text-align:center; white-space:nowrap; letter-spacing:-.01em; }
+.hp-i.ok .hp-n { background:linear-gradient(135deg,#1f9455,#177544); border-color:transparent; color:#fff; }
+.hp-i.ok { color:#86efac; }
+.hp-i.cur .hp-n { background:linear-gradient(135deg,#bf951f,#7a5a0c); border-color:#f7e08a; color:#fff; box-shadow:0 0 0 4px rgba(230,200,74,0.16); }
+.hp-i.cur { color:#f0ede6; }
+
+.ah-prg-n { display:flex; align-items:center; gap:12px; width:100%; margin-top:14px; padding:12px 13px; border-radius:16px; cursor:pointer; font-family:inherit; background:rgba(230,200,74,0.08); border:1px solid rgba(230,200,74,0.28); }
+.ah-prg-n + .ah-prg-n { margin-top:8px; }
+.ah-prg-n small { display:block; font:800 10.5px 'Plus Jakarta Sans',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#e6c84a; }
+.ah-prg-n b { display:block; font:800 16px/1.3 'Plus Jakarta Sans',sans-serif; color:#f0ede6; margin-top:2px; }
+.ah-prg-n i { display:block; font:600 12px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); }
+
+.bl { display:flex; gap:12px; padding:15px 15px 14px; border-radius:20px; background:linear-gradient(160deg,rgba(255,150,70,0.2),rgba(255,150,70,0.06)); border:1px solid rgba(255,165,90,0.55); font-family:'Plus Jakarta Sans',sans-serif; }
+.app-page .bl { margin:0 0 16px; }
+.bl-i { width:28px; height:28px; flex-shrink:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font:900 16px 'Plus Jakarta Sans',sans-serif; color:#fff; background:#c2560f; }
+.bl-x { flex:1; min-width:0; }
+.bl-t { font:800 15.5px/1.3 'Plus Jakarta Sans',sans-serif; color:#fff; }
+.bl-d { font:600 13px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(255,240,228,0.82); margin-top:3px; }
+.bl-b { width:100%; margin-top:11px; padding:13px; border:0; border-radius:13px; cursor:pointer; font:800 14.5px 'Plus Jakarta Sans',sans-serif; color:#fff; background:#b04a0a; }
+
+.ob { position:fixed; inset:0; z-index:1500; display:flex; flex-direction:column; box-sizing:border-box; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:calc(20px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom)); background:radial-gradient(90% 46% at 50% 0%, rgba(230,200,74,0.14), transparent 70%), linear-gradient(170deg,#0d2617,#04120b); font-family:'Plus Jakarta Sans',sans-serif; color:#f0ede6; }
+.ob > * { width:100%; max-width:480px; margin-left:auto !important; margin-right:auto !important; box-sizing:border-box; }
+.ob-mid { flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; }
+.ob-mid.top { justify-content:flex-start; }
+.ob-logo { display:block; border-radius:50%; margin:0 auto 26px; box-shadow:0 0 0 1px rgba(230,200,74,0.4), 0 10px 30px rgba(0,0,0,0.5); }
+.ob-t { font:700 28px/1.24 'Playfair Display',Georgia,serif; margin:0 0 22px; color:#f0ede6; text-wrap:balance; font-variant-numeric:lining-nums; }
+.ob-t.c { text-align:center; margin-bottom:10px; }
+.ob-t span { color:#e6c84a; }
+.ob-s { font:600 16px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.72); margin:0; }
+.ob-s.c { text-align:center; text-wrap:balance; }
+.ob-verse { display:flex; flex-wrap:wrap; flex-direction:row-reverse; justify-content:center; gap:10px; margin:30px 0 26px; min-height:92px; }
+.ob-verse span { display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 12px; border-radius:16px; background:rgba(230,200,74,0.08); border:1px solid rgba(230,200,74,0.3); animation:ahUp .7s cubic-bezier(.2,.8,.2,1) both; }
+.ob-verse b { font:400 27px/1.5 Amiri,Georgia,serif; color:#f7eecb; direction:rtl; }
+.ob-verse i { font:700 12.5px/1.25 'Plus Jakarta Sans',sans-serif; color:#e6c84a; }
+.ob-steps { display:flex; gap:6px; margin-bottom:30px; }
+.ob-steps i { flex:1; height:5px; border-radius:3px; background:rgba(255,255,255,0.12); }
+.ob-steps i.on { background:#e6c84a; }
+.ob-o { display:flex; flex-direction:column; gap:11px; }
+.ob-o button { text-align:left; padding:17px 18px; border-radius:16px; cursor:pointer; font:700 16.5px 'Plus Jakarta Sans',sans-serif; color:#f0ede6; background:rgba(255,255,255,0.045); border:1px solid rgba(230,200,74,0.32); }
+.ob-o button:active { background:rgba(230,200,74,0.16); }
+.ob-list { margin:18px 0 12px; border-radius:20px; overflow:hidden; border:1px solid rgba(230,200,74,0.2); background:rgba(255,255,255,0.03); }
+.ob-r { display:flex; align-items:center; gap:12px; padding:10px 14px; border-top:1px solid rgba(255,255,255,0.06); animation:ahUp .55s cubic-bezier(.2,.8,.2,1) both; }
+.ob-r:first-child { border-top:0; }
+.ob-r.on { background:rgba(230,200,74,0.1); }
+.ob-r-n { width:26px; height:26px; flex-shrink:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font:800 12px 'Plus Jakarta Sans',sans-serif; color:#e6c84a; border:1.5px solid rgba(230,200,74,0.4); box-sizing:border-box; }
+.ob-r.on .ob-r-n { color:#fff; background:linear-gradient(135deg,#bf951f,#7a5a0c); border-color:transparent; }
+.ob-r-x { flex:1; min-width:0; }
+.ob-r-x b { display:block; font:800 15px/1.3 'Plus Jakarta Sans',sans-serif; color:#f0ede6; }
+.ob-r-x small { display:block; font:600 12px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); }
+.ob-r-c { flex-shrink:0; font:800 11px 'Plus Jakarta Sans',sans-serif; color:#86efac; }
+.ob-r-c.pro { color:#e6c84a; }
+.ob-stat { text-align:center; font:600 14px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.72); margin:0 0 4px; text-wrap:balance; }
+.ob-stat b { color:#e6c84a; font-weight:800; }
+.ob-lvl { text-align:center; font:600 13px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); margin:0; text-wrap:balance; }
+.ob-foot { position:sticky; z-index:2; bottom:0; margin-bottom:calc(-18px - env(safe-area-inset-bottom)); padding:14px 0 calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(4,18,11,0),#04120b 28%); }
+@media (max-height:740px) {
+  .ob-mid.top .ob-t { font-size:25px; }
+  .ob-mid.top .ob-t.c { margin-bottom:7px; }
+  .ob-mid.top .ob-s { font-size:14.5px; }
+  .ob-list { margin:12px 0 9px; }
+  .ob-r { padding:6px 14px; }
+  .ob-stat { font-size:13px; }
+  .ob-lvl { font-size:12px; }
+}
+
+.pw { position:fixed; inset:0; z-index:10000; display:flex; flex-direction:column; background:radial-gradient(110% 42% at 50% 0%, rgba(230,200,74,0.2), transparent 70%), linear-gradient(175deg,#12301e 0%,#0a1c12 55%,#07150d 100%); font-family:'Plus Jakarta Sans',sans-serif; color:#f0ede6; animation:pwIn .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pwIn { from { opacity:0; transform:translateY(26px); } to { opacity:1; transform:none; } }
+.pw-in { position:relative; width:100%; max-width:520px; margin:0 auto; padding:0 20px; box-sizing:border-box; }
+.pw-x { position:absolute; z-index:3; right:12px; top:calc(8px + env(safe-area-inset-top)); width:40px; height:40px; border-radius:50%; border:0; cursor:pointer; font:600 17px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.7); background:rgba(0,0,0,0.28); }
+.pw-scroll { flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; scrollbar-width:none; padding:calc(16px + env(safe-area-inset-top)) 0 18px; }
+.pw-scroll::-webkit-scrollbar { display:none; }
+.pw-scroll .ah-star { right:-46px; top:-52px; width:190px; height:190px; opacity:.7; }
+.pw-eye { text-align:center; font:900 11.5px 'Plus Jakarta Sans',sans-serif; letter-spacing:.16em; text-transform:uppercase; color:#e6c84a; }
+.pw-t { text-align:center; font:700 27px/1.2 'Playfair Display',Georgia,serif; color:#f0ede6; margin:8px 0 8px; text-wrap:balance; font-variant-numeric:lining-nums; }
+.pw-t span { color:#e6c84a; }
+.pw-s { text-align:center; font:600 14px/1.5 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.74); margin:0 auto; max-width:360px; text-wrap:balance; }
+.pw-path { margin:18px -4px 0; }
+.pw-moments { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; margin-top:16px; }
+.pw-moments span { padding:7px 12px; border-radius:999px; font:700 12.5px 'Plus Jakarta Sans',sans-serif; color:#f7eecb; background:rgba(230,200,74,0.1); border:1px solid rgba(230,200,74,0.3); }
+.pw-box { margin-top:18px; padding:14px 15px; border-radius:18px; background:rgba(255,255,255,0.045); border:1px solid rgba(230,200,74,0.24); }
+.pw-box-t { font:800 14.5px 'Plus Jakarta Sans',sans-serif; color:#f0ede6; margin-bottom:11px; }
+.pw-tl-r { position:relative; display:flex; gap:12px; padding-bottom:11px; }
+.pw-tl-r:last-child { padding-bottom:0; }
+.pw-tl-r > i { position:relative; z-index:1; width:13px; height:13px; flex-shrink:0; margin-top:3px; border-radius:50%; box-sizing:border-box; background:#12301e; border:2.5px solid #e6c84a; }
+.pw-tl-r.on > i { background:#e6c84a; }
+.pw-tl-r:not(:last-child)::before { content:''; position:absolute; left:5.5px; top:9px; bottom:-6px; width:2px; background:rgba(230,200,74,0.35); }
+.pw-tl-r b { display:block; font:800 13.5px/1.35 'Plus Jakarta Sans',sans-serif; color:#f0ede6; }
+.pw-tl-r span { display:block; font:600 13px/1.4 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.68); }
+.pw-gains { list-style:none; margin:20px 0 0; padding:0; display:flex; flex-direction:column; gap:13px; }
+.pw-gains li { display:flex; gap:12px; align-items:flex-start; }
+.pw-gains li > span { width:34px; height:34px; flex-shrink:0; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:17px; background:rgba(230,200,74,0.12); color:#e6c84a; }
+.pw-gains b { display:block; font:800 14.5px/1.35 'Plus Jakarta Sans',sans-serif; color:#f0ede6; }
+.pw-gains i { display:block; font:600 12.5px/1.45 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.6); }
+.pw-avis { margin:22px 0 0; padding:16px; border-radius:18px; text-align:center; background:rgba(255,255,255,0.035); }
+.pw-avis div { color:#e6c84a; letter-spacing:.14em; font-size:14px; }
+.pw-avis blockquote { margin:6px 0 8px; font:italic 600 18px/1.4 'Cormorant Garamond',Georgia,serif; color:#f7eecb; }
+.pw-avis figcaption { font:700 12px/1.45 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); }
+.pw-legal { margin:18px 0 0; font:500 11.5px/1.55 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.5); text-align:center; }
+.pw-foot { flex-shrink:0; padding:12px 0 calc(8px + env(safe-area-inset-bottom)); background:#0a1a11; border-top:1px solid rgba(230,200,74,0.24); box-shadow:0 -14px 34px rgba(0,0,0,0.4); }
+.pw-plans { display:flex; gap:8px; margin-bottom:10px; }
+.pw-p { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left; padding:9px 12px 10px; border-radius:15px; cursor:pointer; font-family:inherit; color:#f0ede6; background:rgba(255,255,255,0.04); border:1.5px solid rgba(255,255,255,0.14); }
+.pw-p:not(.m) { flex:1.45; }
+.pw-p.on { background:rgba(230,200,74,0.13); border-color:#e6c84a; }
+.pw-p-h { display:flex; align-items:center; justify-content:space-between; gap:6px; font:800 12px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.7); min-height:18px; }
+.pw-p-h em { font:800 11px 'Plus Jakarta Sans',sans-serif; font-style:normal; color:#fff; background:#1b8049; padding:2px 7px; border-radius:999px; }
+.pw-p-v { font:900 20px/1.2 'Plus Jakarta Sans',sans-serif; white-space:nowrap; }
+.pw-p-v small { font:700 12px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.65); }
+.pw-p-s { font:700 11.5px/1.3 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.6); min-height:15px; }
+.pw-p.on:not(.m) .pw-p-s { color:#f0d667; }
+.pw-cta { display:block; width:100%; padding:16px 12px; border:0; border-radius:16px; cursor:pointer; font:800 17px 'Plus Jakarta Sans',sans-serif; color:#fff; background:linear-gradient(135deg,#b28a1b,#75560b); box-shadow:0 8px 26px rgba(168,128,26,0.42), inset 0 1px 0 rgba(255,255,255,0.22); }
+.pw-cta:active { transform:scale(.985); }
+.pw-cta:disabled { opacity:.7; }
+.pw-due { margin:8px 0 0; min-height:17px; text-align:center; font:700 12.5px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.82); }
+.pw-sout { margin:4px 0 0; text-align:center; font:600 11.5px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.5); }
+.pw-links { display:flex; justify-content:center; gap:18px; margin-top:2px; }
+.pw-links button, .pw-links a { padding:8px 4px; background:none; border:0; cursor:pointer; text-decoration:none; font:600 11.5px 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.5); }
+.pw-msg { margin:0 0 9px; padding:9px 12px; border-radius:12px; text-align:center; font:700 12.5px/1.45 'Plus Jakarta Sans',sans-serif; color:#ffdcb8; background:rgba(255,150,70,0.13); }
+.pw-why { display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+.pw-why button { display:flex; justify-content:space-between; gap:10px; text-align:left; padding:16px; border-radius:15px; cursor:pointer; font:700 15.5px/1.35 'Plus Jakarta Sans',sans-serif; color:#f0ede6; background:rgba(255,255,255,0.045); border:1px solid rgba(230,200,74,0.3); }
+.pw-why span { color:#e6c84a; }
+.pw-2nd { display:block; margin:20px auto 0; padding:13px 20px; border-radius:14px; cursor:pointer; font:800 14.5px 'Plus Jakarta Sans',sans-serif; color:#f0d667; background:none; border:1px solid rgba(230,200,74,0.45); }
+.pw-moon { text-align:center; font-size:46px; line-height:1; margin-bottom:6px; }
+.pw-day { display:flex; align-items:center; gap:12px; padding:9px 0; border-top:1px solid rgba(255,255,255,0.07); font:600 13px 'Plus Jakarta Sans',sans-serif; }
+.pw-box-t + .pw-day { border-top:0; padding-top:0; }
+.pw-day span { width:52px; color:#e6c84a; font-weight:800; font-size:12.5px; }
+.pw-day b { flex:1; font-weight:800; font-size:15px; color:#f0ede6; }
+.pw-day i { font-style:normal; color:rgba(240,237,230,0.5); }
+@media (max-height:720px) { .pw-t { font-size:24px; } .pw-sout { font-size:11px; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .ah *, .ah > *, .ah-ask { animation:none !important; transition:none !important; }
+  .ah *, .ah > *, .ah-ask, .ob *, .pw { animation:none !important; transition:none !important; }
 }
 `;
 if (HM_APPUI) {
@@ -10971,7 +11402,7 @@ function AppRappelAsk() {
       const off = Object.assign({}, next, { on: false });
       try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
       setPref(off);
-      setMsg('Notifications refusées : tu peux les activer dans Réglages › Héritage ☾.');
+      setMsg('Notifications refusées : tu peux les activer dans Réglages › Héritage Musulman.');
     });
   }
   return (
@@ -10992,36 +11423,47 @@ function AppRappelAsk() {
 }
 
 /* ── Accueil en 3 questions (app, 1re ouverture) ──
-   Avant la 1re leçon : objectif, niveau, temps par jour. Ça engage la
+   Avant la 1re leçon : objectif, niveau, heure du rappel. Ça engage la
    personne, et la fenêtre Pro parle ensuite de SON objectif. Réponses en local
    (hm_onboard_v1) + événements d'entonnoir, remontés au compte à l'inscription. */
 const HM_ONBOARD_KEY = 'hm_onboard_v1';
-const HM_GOALS = {
-  priere: 'Comprends les sourates de ta prière',
-  coran: 'Comprends tout le Juz ‘Amma, mot à mot',
-  arabe: 'Apprends les mots les plus fréquents du Coran',
-  enfants: 'Apprends pour mieux transmettre',
-};
 function hmOnboard() { try { return JSON.parse(localStorage.getItem(HM_ONBOARD_KEY) || 'null'); } catch (e) { return null; } }
-function AppOnboard({ onDone }) {
-  const [step, setStep] = React.useState(0);
+/* Programme « invocations » : les trois offertes d'abord, puis les plus demandées. */
+const HM_INV_PATH = ['yunus', 'moussa', 'ayyoub', 'sharh', 'hasbuna', 'hasana'];
+/* ═══ Premiers écrans (24/12/2026) ═══
+   App, tout premier lancement : une phrase, le 1er verset d'Al-Fâtiha mot à mot,
+   un bouton. Puis trois questions, puis le programme de la personne, puis la
+   leçon. Avant, les réponses ne servaient à rien de visible, et l'offre arrivait
+   sans lien avec elles. `hello` = afficher l'écran d'accueil (app, sans compte). */
+function AppOnboard({ onDone, hello, onLogin }) {
+  const [step, setStep] = React.useState(hello ? -1 : 0);
   const [ans, setAns] = React.useState({});
+  const [data, setData] = React.useState(cmpDataCache);
+  const [invs, setInvs] = React.useState(invDataCache);
+  const [notifNo, setNotifNo] = React.useState(false);
+  React.useEffect(function () {
+    let alive = true;
+    cmpLoadData().then(function (d) { if (alive) setData(d); }).catch(function () {});
+    invLoadData().then(function (d) { if (alive) setInvs(d); }).catch(function () {});
+    if (hello) hmFunnel('onb', 'accueil');
+    return function () { alive = false; };
+  }, []);
   const Q = [
-    { k: 'goal', t: 'Pourquoi veux-tu apprendre ?', o: [['priere', '🤲 Comprendre ma prière'], ['coran', '📖 Comprendre le Coran'], ['arabe', '🔤 Apprendre l’arabe du Coran'], ['enfants', '🌱 Transmettre à mes enfants']] },
+    { k: 'goal', t: 'Qu’est-ce que tu veux apprendre ?', o: [['priere', '🤲 Comprendre ma prière'], ['invocations', '🌙 Apprendre des invocations'], ['coran', '📖 Comprendre le Coran'], ['arabe', '🔤 Apprendre l’arabe du Coran'], ['enfants', '🌱 Transmettre à mes enfants']] },
     { k: 'level', t: 'Où en es-tu avec l’arabe ?', o: [['zero', 'Je ne le lis pas'], ['lit', 'Je le lis sans comprendre'], ['mots', 'Je comprends quelques mots']] },
-    /* 08/12/2026 : plus de « combien de minutes par jour » (une petite durée
-       dévalorise l'abonnement). La 3e question fixe l'heure du rappel, et c'est
-       le moment où l'on demande l'autorisation des notifications : la personne
-       vient elle-même de choisir quand on la prévient. */
+    /* 08/12/2026 : la 3e question fixe l'heure du rappel, et c'est le moment où
+       l'on demande l'autorisation des notifications. App seulement : sur le site
+       le rappel passe par l'e-mail, à heure fixe. */
     { k: 'hour', t: 'À quelle heure veux-tu ton rappel ?', o: [['8', '🌅 Le matin, vers 8 h'], ['13', '☀️ À midi, vers 13 h'], ['19', '🌇 Le soir, vers 19 h'], ['22', '🌙 Avant de dormir, vers 22 h']] },
-  ];
-  const q = Q[step];
-  function pick(v) {
-    if (window.HMNative && window.HMNative.tap) window.HMNative.tap();
-    const next = Object.assign({}, ans, { [q.k]: v });
+  ].filter(function (q) { return q.k !== 'hour' || HM_NATIVE; });
+  function tap() { if (window.HMNative && window.HMNative.tap) window.HMNative.tap(); }
+  function pick(k, v) {
+    tap();
+    const next = Object.assign({}, ans, { [k]: v });
     setAns(next);
-    hmFunnel('onb', q.k + '-' + v);
-    if (step < Q.length - 1) { setStep(step + 1); return; }
+    hmFunnel('onb', k + '-' + v);
+    setStep(step + 1);
+    if (step < Q.length - 1) return;
     try { localStorage.setItem(HM_ONBOARD_KEY, JSON.stringify(Object.assign({ at: Date.now() }, next))); } catch (e) {}
     if (next.hour) {
       const pref = Object.assign({}, hmNotifPref(), { on: true, hour: +next.hour });
@@ -11029,31 +11471,131 @@ function AppOnboard({ onDone }) {
       if (window.HMNative) {
         hmAppScheduleDaily().then(function (ok) {
           hmFunnel(ok ? 'rappel_on' : 'rappel_refus', 'onboard');
-          if (!ok) { try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(Object.assign({}, pref, { on: false }))); localStorage.removeItem(HM_NOTIF_ASK_KEY); } catch (e) {} }
+          if (!ok) { setNotifNo(true); try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(Object.assign({}, pref, { on: false }))); localStorage.removeItem(HM_NOTIF_ASK_KEY); } catch (e) {} }
         });
       }
     }
-    onDone(next);
   }
+
+  /* ── Écran d'accueil ── */
+  if (step < 0) {
+    const fat = data && data.surahs ? data.surahs.find(function (s) { return s.surah === 1; }) : null;
+    return (
+      <ModalPortal><div className="ob ob-hello">
+        <div className="ob-mid">
+          <img className="ob-logo" src="/favicon-192.png" alt="Héritage Musulman" width="76" height="76" />
+          <h1 className="ob-t c">Tu récites Al-Fâtiha au moins <span>17 fois par jour</span>.</h1>
+          <p className="ob-s c">Et si tu comprenais chaque mot ?</p>
+          <div className="ob-verse" translate="no">
+            {fat && fat.ayahs[0].words.map(function (w, i) {
+              return <span key={i} style={{ animationDelay: (0.5 + i * 0.55) + 's' }}><b lang="ar">{w.ar}</b><i>{w.fr}</i></span>;
+            })}
+          </div>
+        </div>
+        <button className="ah-cta" onClick={function () { tap(); hmFunnel('onb', 'commencer'); setStep(0); }}>Commencer</button>
+        <button className="ah-link" onClick={onLogin}>J’ai déjà un compte</button>
+        <p className="ah-proof" style={{ margin: '6px 0 0' }}><b>{MEMBERS_COUNT} membres</b> apprennent déjà avec Héritage</p>
+      </div></ModalPortal>
+    );
+  }
+
+  /* ── Le programme ── */
+  if (step >= Q.length) {
+    const inv = ans.goal === 'invocations';
+    const prog = data ? hmProgram(data, cmpLoad()) : null;
+    const list = inv
+      ? (invs ? HM_INV_PATH.map(function (id) { return invs.items.find(function (x) { return x.id === id; }); }).filter(Boolean) : [])
+      : prog ? prog.items : [];
+    const sub = inv ? 'Une invocation du Coran pour chaque moment, à apprendre par cœur.'
+      : ans.goal === 'coran' ? 'On commence par les sourates de ta prière, puis tout le Juz ‘Amma.'
+      : ans.goal === 'arabe' ? 'Des mots que tu retrouveras partout dans le Coran, sourate après sourate.'
+      : ans.goal === 'enfants' ? 'Les premières sourates qu’on apprend enfant : comprends-les pour mieux les transmettre.'
+      : 'Les sourates que tu récites dans ta prière, une par une, mot à mot.';
+    const lvl = ans.level === 'zero' ? 'Tout est écrit aussi en phonétique : pas besoin de savoir lire l’arabe.'
+      : ans.level === 'lit' ? 'Tu sais déjà lire. Il ne manque que le sens.'
+      : 'Tu vas reconnaître des mots dès la première leçon.';
+    return (
+      <ModalPortal><div className="ob">
+        <div className="ob-mid top">
+          <div className="ah-eye" style={{ textAlign: 'center' }}>✦ Ton programme est prêt</div>
+          <h1 className="ob-t c" style={{ marginTop: 8 }}>{inv ? <>Six moments,<br /><span>six invocations</span></> : <>Six sourates,<br /><span>chaque mot compris</span></>}</h1>
+          <p className="ob-s c">{sub}</p>
+          <div className="ob-list">
+            {list.map(function (x, i) {
+              return (
+                <div key={x.id} className={'ob-r' + (i === 0 ? ' on' : '')} style={{ animationDelay: (0.1 + i * 0.09) + 's' }}>
+                  <span className="ob-r-n">{i + 1}</span>
+                  <span className="ob-r-x"><b translate="no">{inv ? x.title : x.name}</b><small>{inv ? x.sit : x.fr + ' · ' + x.words + ' mots'}</small></span>
+                  <span className={'ob-r-c' + (x.free ? '' : ' pro')}>{x.free ? 'Gratuit' : 'Pro'}</span>
+                </div>
+              );
+            })}
+          </div>
+          {!inv && prog && prog.pct > 0 && <p className="ob-stat">Ces <b>{prog.words} mots</b> couvrent déjà <b>{cmpFmt(prog.pct)} %</b> des mots du Coran.</p>}
+          <p className="ob-lvl">{lvl}{ans.hour && !notifNo ? ' Ton rappel : chaque jour à ' + ans.hour + ' h.' : ''}</p>
+        </div>
+        <div className="ob-foot"><button className="ah-cta" onClick={function () { tap(); hmFunnel('onb', 'programme-ok'); onDone(ans); }}>{inv ? 'Commencer la 1re invocation' : 'Commencer ma 1re leçon'}</button></div>
+      </div></ModalPortal>
+    );
+  }
+
+  const q = Q[step];
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 20000, background: 'linear-gradient(170deg,#0a1f12,#03110a)', display: 'flex', flexDirection: 'column', padding: 'calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))', boxSizing: 'border-box', fontFamily: APP_F }}>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 34 }}>
-        {Q.map(function (_, i) { return <span key={i} style={{ flex: 1, height: 5, borderRadius: 3, background: i <= step ? APP_GOLD : 'rgba(255,255,255,0.12)' }} />; })}
+    <ModalPortal><div className="ob">
+      <div className="ob-steps">{Q.map(function (_, i) { return <i key={i} className={i <= step ? 'on' : ''} />; })}</div>
+      <h2 className="ob-t">{q.t}</h2>
+      <div className="ob-o">
+        {q.o.map(function (o) { return <button key={o[0]} onClick={function () { pick(q.k, o[0]); }}>{o[1]}</button>; })}
       </div>
-      <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 27, color: '#f0ede6', lineHeight: 1.25, margin: '0 0 24px' }}>{q.t}</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {q.o.map(function (o) {
-          return <button key={o[0]} onClick={function () { pick(o[0]); }} style={{ textAlign: 'left', padding: '17px 18px', borderRadius: 16, border: '1px solid rgba(200,167,39,0.32)', background: 'rgba(255,255,255,0.04)', color: '#f0ede6', fontSize: 16.5, fontWeight: 700, fontFamily: APP_F, cursor: 'pointer' }}>{o[1]}</button>;
-        })}
+      {(step > 0 || hello) && <button className="ah-link" style={{ marginTop: 14 }} onClick={function () { setStep(step - 1); }}>← Retour</button>}
+    </div></ModalPortal>
+  );
+}
+
+/* Carte « Ton programme » de l'accueil : où j'en suis, quoi maintenant. */
+function AppProgram({ data, st, isPro, onOpen, onInv }) {
+  useStoreTick();
+  const inv = ((hmOnboard() || {}).goal) === 'invocations';
+  const [invs, setInvs] = React.useState(invDataCache);
+  React.useEffect(function () { if (inv && !invs) invLoadData().then(setInvs).catch(function () {}); }, []);
+  const trial = hmTrialNow();
+  const prog = data ? hmProgram(data, st) : null;
+  const learned = invLoad().learned;
+  const nextInv = inv && invs ? HM_INV_PATH.map(function (id) { return invs.items.find(function (x) { return x.id === id; }); }).find(function (x) { return x && !learned[x.id]; }) : null;
+  if (!prog) return null;
+  const cur = prog.next ? prog.next.s : prog.after;
+  const todayDone = st.lastDay === hmDay(0);
+  return (
+    <section className="ah-card ah-prg">
+      <div className="ah-h">
+        <span className="ah-h-t">{trial ? 'Jour ' + Math.min(7, trial.day) + ' sur 7' : 'Ton programme'}</span>
+        <span className="ah-h-k">{prog.done}/{prog.items.length} sourates</span>
       </div>
-      {step > 0 && <button onClick={function () { setStep(step - 1); }} style={{ marginTop: 22, background: 'none', border: 'none', color: 'rgba(240,237,230,0.45)', fontSize: 14, fontFamily: APP_F, cursor: 'pointer' }}>← Retour</button>}
-    </div>
+      <HmPath items={prog.items} onPick={function (it) { onOpen(it.s); }} />
+      {cur && (
+        <button className="ah-prg-n" onClick={function () { onOpen(cur); }}>
+          <span className="ah-row-x">
+            <small>{trial && !todayDone ? 'La sourate du jour' : prog.done === prog.items.length ? 'La suite' : 'Prochaine étape'}</small>
+            <b><span translate="no">{cur.name}</span>{prog.next && prog.next.step ? ', leçon ' + prog.next.step : ''}</b>
+            <i>{cur.free || isPro ? cur.fr : '1er verset offert'}</i>
+          </span>
+          <span className="ah-q-go">Go ›</span>
+        </button>
+      )}
+      {nextInv && (
+        <button className="ah-prg-n" onClick={function () { onInv(nextInv); }}>
+          <span className="ah-row-x"><small>Ton invocation</small><b translate="no">{nextInv.title}</b><i>{nextInv.sit}</i></span>
+          <span className="ah-q-go">Go ›</span>
+        </button>
+      )}
+    </section>
   );
 }
 
 function AppHome({ navigate }) {
   const { user, isPro, openAuth, openQuickCheckout } = useAuth();
   const [webOn, toggleWeb, webInit] = useWebRappel(HM_NATIVE ? null : user);
+  useStoreTick();
   const [st, setSt] = React.useState(cmpLoad);
   const [data, setData] = React.useState(cmpDataCache);
   const [notif, setNotif] = React.useState(hmNotifPref);
@@ -11098,13 +11640,22 @@ function AppHome({ navigate }) {
   function tap() { if (window.HMNative) window.HMNative.tap(); }
   function play(id) { tap(); navigate(id); }
   function openDaily() { tap(); if (!doneToday) hmWantDaily = true; navigate('comprendre'); }
-  const [onboard, setOnboard] = React.useState(false);
+  /* 'accueil' = tout premier lancement de l'app, sans compte ; 'questions' =
+     premier départ depuis la carte du haut. Gardé en état : l'autorisation des
+     notifications fait redessiner la page au milieu du parcours. */
+  const newcomer = function () { return HM_NATIVE && user === null && !hmOnboard() && !hmAppTrialUsed('cmp') ? 'accueil' : false; };
+  const [onboard, setOnboard] = React.useState(newcomer);
+  React.useEffect(function () {
+    if (user) setOnboard(function (o) { return o === 'accueil' ? false : o; });
+    else if (newcomer()) setOnboard('accueil');
+  }, [user]);
   function openFirst() {
     tap();
-    if (!hmOnboard()) { setOnboard(true); return; }
-    hmWantOpen = { surah: 1, mode: 'discover' }; navigate('comprendre');
+    if (!hmOnboard()) { setOnboard('questions'); return; }
+    hmWantOpen = { surah: 1 }; navigate('comprendre');
   }
-  function guestGo() { tap(); if (cmpTried) openAuth('signup'); else if (!hmOnboard()) setOnboard(true); else navigate('comprendre'); }
+  function guestGo() { tap(); if (cmpTried) openAuth('signup'); else if (!hmOnboard()) setOnboard('questions'); else navigate('comprendre'); }
+  function openSurah(s) { tap(); hmWantOpen = { id: s.id }; navigate('comprendre'); }
   function buyPro() { tap(); hmFunnelLast = 'accueil-app'; openQuickCheckout(); }
   function nextHadith(step) { setHi(function (i) { return (i + (step || 1) + APP_HADITHS.length) % APP_HADITHS.length; }); }
 
@@ -11118,7 +11669,7 @@ function AppHome({ navigate }) {
         const off = Object.assign({}, next, { on: false });
         try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
         setNotif(off);
-        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage ☾.');
+        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage Musulman.');
       } else setNotifMsg(next.on ? 'C’est noté : rappel chaque jour à ' + next.hour + ' h, sauf si tu as déjà fait ton verset.' : '');
     });
   }
@@ -11171,7 +11722,13 @@ function AppHome({ navigate }) {
 
   /* Site : l'invité peut écouter et lire librement, on l'emmène donc droit à
      Al-Fâtiha. App : l'invité passe par l'essai (AppGate). */
-  if (onboard) return <AppOnboard onDone={function () { setOnboard(false); if (!guest || !HM_NATIVE) hmWantOpen = { surah: 1, mode: 'discover' }; navigate('comprendre'); }} />;
+  if (onboard) return <AppOnboard hello={onboard === 'accueil'} onLogin={function () { openAuth('login'); }} onDone={function (a) {
+    setOnboard(false);
+    if (a.goal === 'invocations') { navigate('invocations/' + HM_INV_PATH[0]); return; }
+    if (!guest || !HM_NATIVE) hmWantOpen = { surah: 1 };
+    navigate('comprendre');
+  }} />;
+  const store = hmStoreCached();
 
   return (
     <main className="ah">
@@ -11188,6 +11745,7 @@ function AppHome({ navigate }) {
           </div>
         )}
       </header>
+      <AppBilling />
 
       {guest ? (
         <div className="ah-hero" role="button" tabIndex={0} onClick={guestGo}>
@@ -11221,6 +11779,7 @@ function AppHome({ navigate }) {
         </div>
       )}
       {guest && <p className="ah-proof"><b>{MEMBERS_COUNT} membres</b> apprennent déjà avec Héritage</p>}
+      {!guest && !first && <AppProgram data={data} st={st} isPro={isPro} onOpen={openSurah} onInv={function (x) { play('invocations/' + x.id); }} />}
 
       {!guest && (
         <section className="ah-card">
@@ -11330,7 +11889,7 @@ function AppHome({ navigate }) {
           <AppStar />
           <div className="ah-pro-eye">✦ HÉRITAGE PRO</div>
           <div className="ah-pro-t">Comprends tout le <span>Juz ‘Amma</span></div>
-          <div className="ah-pro-s">Les {nSurahs} sourates mot à mot, et le Quiz et le Blind Test sans limite.</div>
+          <div className="ah-pro-s">Les {nSurahs} sourates mot à mot, les 25 invocations, et les jeux sans limite.</div>
           <div className="ah-scale" aria-hidden="true">
             <span className="ah-scale-free" style={{ width: pctOf(freeCeil) + '%' }} />
             <span className="ah-scale-me" style={{ width: (scaleOn && quranPct > 0 ? Math.max(2, pctOf(quranPct)) : 0) + '%' }} />
@@ -11342,7 +11901,7 @@ function AppHome({ navigate }) {
             <span className="pro">Avec Pro<b>{cmpFmt(maxPct)} %</b></span>
           </div>
           <div className="ah-pro-k">part des mots du Coran que tu sais lire</div>
-          <span className="ah-cta">Découvrir le Pro <span aria-hidden="true">→</span></span>
+          <span className="ah-cta">{!HM_NATIVE || (store && store.trialDays) ? 'Essayer ' + (HM_NATIVE ? store.trialDays : PRO_TRIAL_DAYS) + ' jours gratuits' : 'Découvrir le Pro'} <span aria-hidden="true">→</span></span>
         </div>
       )}
 
@@ -11390,124 +11949,475 @@ function AppHome({ navigate }) {
   );
 }
 
-/* Achat intégré (App Store). Remplace Stripe/PayPal dans l'app.
-   Le Pro est accordé par le webhook RevenueCat (api/revenuecat-webhook.js) sur
-   users/{uid}.isPro : l'onSnapshot d'App le voit passer tout seul. */
-function NativeBuyModal({ initialPlan, onClose, navigate }) {
-  const { user, isPro } = useAuth();
+/* ═══ App Store : prix, essai et état de l'abonnement (24/12/2026) ═══
+   La fenêtre d'achat montrait d'abord les prix du site, puis ceux d'Apple, et
+   cachait l'essai tant qu'Apple n'avait pas répondu. Les prix sont maintenant
+   demandés dès la connexion et gardés trois jours sur le téléphone : la fenêtre
+   s'ouvre complète. Jamais un prix du site dans l'app. */
+const HM_STORE_KEY = 'hm_store_prices_v1';
+const HM_STORE = { prices: null, at: 0, job: null, status: null };
+function hmStoreTell() { try { window.dispatchEvent(new Event('hm-store')); } catch (e) {} }
+function hmStoreSet(p) {
+  HM_STORE.prices = p; HM_STORE.at = Date.now();
+  try { localStorage.setItem(HM_STORE_KEY, JSON.stringify({ at: Date.now(), p: p })); } catch (e) {}
+  hmStoreTell();
+}
+function hmStoreCached() {
+  if (!HM_NATIVE) return null;
+  if (HM_STORE.prices) return HM_STORE.prices;
+  /* Aperçu navigateur (?app=1) : prix App Store français. `&trial=0` simule une
+     personne qui n'a plus droit à l'essai. */
+  if (!window.HMNative) {
+    HM_STORE.prices = { annual: '29,99 €', annualNum: 29.99, annualMonth: '2,50 €', monthly: '9,99 €', monthlyNum: 9.99, trialDays: /[?&]trial=0\b/.test(location.search) ? 0 : 7, sure: true };
+    return HM_STORE.prices;
+  }
+  try {
+    const o = JSON.parse(localStorage.getItem(HM_STORE_KEY) || 'null');
+    if (o && o.p && o.p.annual && Date.now() - o.at < 3 * 86400000) HM_STORE.prices = o.p;
+  } catch (e) {}
+  return HM_STORE.prices;
+}
+function hmStoreLoad(uid) {
+  if (!HM_NATIVE || !window.HMNative) return Promise.resolve(hmStoreCached());
+  if (HM_STORE.job) return HM_STORE.job;
+  if (HM_STORE.at && HM_STORE.prices && HM_STORE.prices.sure && Date.now() - HM_STORE.at < 20 * 60000) return Promise.resolve(HM_STORE.prices);
+  HM_STORE.job = window.HMNative.prices(uid || undefined).then(function (p) {
+    HM_STORE.job = null;
+    if (p && p.annual) hmStoreSet(p);
+    return hmStoreCached();
+  }).catch(function () { HM_STORE.job = null; return hmStoreCached(); });
+  return HM_STORE.job;
+}
+/* État de l'abonnement Apple : essai en cours, paiement refusé. `fresh` force
+   Apple à répondre (retour de l'écran de paiement). En aperçu, `&essai=3` =
+   3e jour d'essai, `&paiement=grace` ou `&paiement=pause` = paiement refusé. */
+function hmStatusLoad(uid, fresh) {
+  if (!HM_NATIVE || !uid) return Promise.resolve(null);
+  if (!window.HMNative) {
+    const q = location.search, day = 86400000;
+    const e = /[?&]essai=(\d)/.exec(q), b = /[?&]paiement=(grace|pause)/.exec(q);
+    if (e) HM_STORE.status = { active: true, trial: true, willRenew: true, since: new Date(Date.now() - (e[1] - 1) * day).toISOString(), expires: new Date(Date.now() + (8 - e[1]) * day).toISOString() };
+    if (b) HM_STORE.status = { active: b[1] === 'grace', trial: false, willRenew: true, billingIssue: new Date().toISOString(), expires: new Date(Date.now() + (b[1] === 'grace' ? 2 : -1) * day).toISOString() };
+    if (e || b) hmStoreTell();
+    return Promise.resolve(HM_STORE.status);
+  }
+  if (!window.HMNative.status) return Promise.resolve(null);
+  // Réponse arrivée après une déconnexion ou un changement de compte : ignorée.
+  return window.HMNative.status(uid, !!fresh).then(function (s) { if (HM_STORE.uid !== uid) return null; HM_STORE.status = s; hmStoreTell(); return s; })
+    .catch(function () { return HM_STORE.status; });
+}
+// Essai en cours : { day: 2, end: Date }. Sinon null.
+function hmTrialNow() {
+  const s = HM_STORE.status;
+  if (!s || !s.active || !s.trial || !s.expires) return null;
+  const end = new Date(s.expires);
+  const a = s.since ? new Date(s.since) : new Date(end.getTime() - 7 * 86400000), b = new Date();
+  a.setHours(12, 0, 0, 0); b.setHours(12, 0, 0, 0);
+  return { day: Math.max(1, Math.round((b - a) / 86400000) + 1), end: end };
+}
+/* Paiement refusé par Apple : 'grace' = le Pro reste ouvert quelques jours,
+   'pause' = fermé, Apple retente encore (60 jours). Rien si la personne a résilié. */
+function hmBilling(paidPro) {
+  const s = HM_STORE.status;
+  if (!s || !s.billingIssue || s.unsubscribed) return null;
+  if (Date.now() - Date.parse(s.billingIssue) > 60 * 86400000) return null;
+  if (s.active) return { kind: 'grace', until: s.expires && Date.parse(s.expires) > Date.now() ? new Date(s.expires) : null };
+  return paidPro ? null : { kind: 'pause', until: null };
+}
+function useStoreTick() {
+  const [, tick] = React.useState(0);
+  React.useEffect(function () {
+    if (!HM_NATIVE) return;
+    function on() { tick(function (n) { return n + 1; }); }
+    window.addEventListener('hm-store', on);
+    return function () { window.removeEventListener('hm-store', on); };
+  }, []);
+}
+function hmDateFr(d, week) { return d.toLocaleDateString('fr-FR', week ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }); }
+
+/* Bandeau « ton paiement n'est pas passé » (app). Du 10 au 23/12, 13 essais
+   finis sur 35 ont échoué sur la carte, et rien dans l'app ne le disait. */
+function AppBilling() {
+  const { user, paidPro } = useAuth();
+  useStoreTick();
+  const [msg, setMsg] = React.useState('');
+  const b = HM_NATIVE && user ? hmBilling(paidPro) : null;
+  const kind = b ? b.kind : '';
+  React.useEffect(function () { if (kind) hmFunnel('vue', 'paiement-' + kind); }, [kind]);
+  if (!b) return null;
+  function go() {
+    hmFunnel('clic', 'paiement-' + kind);
+    if (window.HMNative && window.HMNative.billing) window.HMNative.billing();
+    else setMsg('Aperçu : dans l’app, ce bouton ouvre les moyens de paiement du compte Apple.');
+  }
+  return (
+    <section className="bl" role="status">
+      <span className="bl-i" aria-hidden="true">!</span>
+      <div className="bl-x">
+        <div className="bl-t">Ton paiement n’est pas passé</div>
+        <div className="bl-d">{kind === 'grace'
+          ? 'Ton Pro reste ouvert ' + (b.until ? 'jusqu’au ' + hmDateFr(b.until, true) : 'quelques jours') + '. Mets à jour ton moyen de paiement pour ne rien perdre.'
+          : 'Ton Pro est en pause. Mets à jour ton moyen de paiement : il se rouvre tout seul, avec toute ta progression.'}</div>
+        <button className="bl-b" onClick={go}>Mettre à jour mon paiement</button>
+        {msg && <p className="bl-d" style={{ margin: '8px 0 0' }}>{msg}</p>}
+      </div>
+    </section>
+  );
+}
+
+/* Le chemin de la prière : six étapes reliées. Vert = comprise, doré = la suite. */
+function HmPath({ items, onPick, focus }) {
+  const cur = focus ? items.findIndex(function (i) { return i.id === focus; }) : items.findIndex(function (i) { return !i.done; });
+  return (
+    <div className="hp" translate="no">
+      {items.map(function (it, i) {
+        const cls = 'hp-i' + (it.done ? ' ok' : i === cur ? ' cur' : '');
+        const inner = <><span className="hp-n">{it.done ? '✓' : it.half ? '½' : it.s.surah}</span><span className="hp-l">{it.name}</span></>;
+        return onPick
+          ? <button key={it.id} className={cls} onClick={function () { onPick(it); }}>{inner}</button>
+          : <span key={it.id} className={cls}>{inner}</span>;
+      })}
+    </div>
+  );
+}
+
+/* ═══ La fenêtre Pro de l'app — une seule (24/12/2026) ═══
+   Avant : un mur aux prix du SITE (7,90 €) dont le bouton « Continuer — 29,99 €/an »
+   ne parlait pas de l'essai, puis une 2e fenêtre qui redemandait la formule. Du
+   10 au 23/12, 694 personnes ont vu l'achat, 56 ont pris l'essai. Maintenant :
+   - le titre parle de ce que la personne vient de faire ou de toucher ;
+   - l'essai, jour par jour, passe avant les arguments ;
+   - prix de l'App Store seulement, bouton toujours visible ;
+   - un achat abandonné demande pourquoi, en un geste, et répond.
+   Règles Apple : le prix facturé est le chiffre le plus visible (3.1.2), la
+   mention de renouvellement et les liens restent, aucun autre moyen de payer. */
+const PW_MOMENTS = ['Quand tu as peur', 'Avant un examen', 'Pour tes parents', 'Pour ton couple', 'Après une faute', 'Quand tu espères un enfant'];
+function pwCopy(src, from) {
+  const st = cmpLoad();
+  const goal = (hmOnboard() || {}).goal || '';
+  const n = cmpLearnedCount(st.words);
+  const m = /^cmp-sourate-(.+)$/.exec(src);
+  if (m && cmpDataCache) {
+    const s = cmpDataCache.surahs.find(function (x) { return x.id === m[1]; });
+    if (s) {
+      const p = cmpPreviewOf(s);
+      return { focus: s.id, name: s.name, t: 'Comprends la suite', g: hmDe(s.name), s: 'Encore ' + p.restV + ' verset' + (p.restV > 1 ? 's' : '') + ' et ' + p.restW + ' mots. Et toutes les sourates de ta prière.' };
+    }
+  }
+  if (src === 'auto-invocation') {
+    const left = invDataCache ? invDataCache.items.length - invLearnedCount() : 22;
+    return { inv: true, t: 'Une invocation de plus,', g: 'par cœur', s: 'Il t’en reste ' + left + ' à découvrir, une pour chaque moment de ta vie.' };
+  }
+  if (src === 'gate-invocations' || /^inv/.test(src)) {
+    const id = /^inv-(.+)$/.exec(from || '');
+    const it = id && invDataCache ? invDataCache.items.find(function (x) { return x.id === id[1]; }) : null;
+    return { inv: true, t: it ? 'Apprends par cœur' : 'Une invocation', g: it ? '« ' + it.title + ' »' : 'pour chaque moment', s: 'Les 25 invocations du Coran : récitation mot à mot, phonétique et sens.' };
+  }
+  if (src === 'gate-taste-blindtest') return { t: 'Et si tu comprenais', g: 'ce que tu écoutes ?', s: 'Tes manches offertes sont jouées. Continue sans limite, et comprends chaque mot des sourates de ta prière.' };
+  if (src === 'gate-taste-quiz') return { t: 'Continue,', g: 'sans limite', s: 'Tes questions offertes sont jouées. 740 questions t’attendent, et chaque mot des sourates de ta prière.' };
+  if (/^(auto|carte)/.test(src) && n > 0) {
+    const r = window.__cmpLastRes, k = r ? r.correct : 0;
+    const fat = r && r.wordResults && r.wordResults.every(function (w) { return w.s === 1; });
+    if (fat && k > 1 && n <= 12) return { t: 'Tu viens d’apprendre', g: k + ' mots de ta prière', s: 'Tu les récites dans chaque salât. Continue avec les 5 autres sourates que tu récites chaque jour.' };
+    return { t: 'Tu comprends déjà', g: n + ' mot' + (n > 1 ? 's' : '') + ' du Coran', s: 'Avec tout le Juz ‘Amma, tu reconnaîtras un mot du Coran sur deux.' };
+  }
+  if (goal === 'invocations') return { inv: true, t: 'Une invocation', g: 'pour chaque moment', s: 'Les 25 invocations du Coran, à apprendre par cœur. Et chaque mot des sourates de ta prière.' };
+  if (goal === 'coran') return { t: 'Comprends tout', g: 'le Juz ‘Amma', s: 'Les 38 sourates, mot à mot, en commençant par celles de ta prière.' };
+  if (goal === 'arabe') return { t: 'Apprends les mots', g: 'les plus fréquents du Coran', s: 'Ils reviennent partout. Tu les reconnaîtras à chaque lecture.' };
+  if (goal === 'enfants') return { t: 'Comprends-les,', g: 'pour mieux transmettre', s: 'Les sourates que tes enfants apprennent en premier, mot à mot.' };
+  return { t: 'Comprends chaque mot', g: 'de ta prière', s: 'Les sourates que tu récites chaque jour, mot à mot, avec leur sens.' };
+}
+const PW_WHY = [
+  ['prix', 'Le prix'],
+  ['oubli', 'J’ai peur d’oublier la fin de l’essai'],
+  ['carte', 'Je n’ai pas de carte bancaire'],
+  ['voir', 'Je veux d’abord découvrir l’app'],
+];
+
+function AppPaywall({ src: srcNow, from: fromNow, initialPlan, auto, onClose, onDone, navigate }) {
+  const { user, isPro, proReady, payAfterAuth, openAuth } = useAuth();
+  // Figé à l'ouverture : une fois le Pro ouvert, la page dessous change de motif.
+  const [src] = React.useState(srcNow);
+  // La dernière offre vue, lue avant de noter celle-ci : quelle invocation a été touchée.
+  const [from] = React.useState(function () { return fromNow || hmFunnelLast; });
+  useStoreTick();
+  const prices = hmStoreCached();
   const [plan, setPlan] = React.useState(initialPlan === 'monthly' ? 'monthly' : 'annual');
-  const [prices, setPrices] = React.useState({ annual: PRO_ANNUAL, monthly: PRO_MONTHLY });
+  const [view, setView] = React.useState('offre'); // offre | pourquoi | fini
+  const [why, setWhy] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState('');
-  const [done, setDone] = React.useState(false);
+  const [trialOn, setTrialOn] = React.useState(false);
+  const [late, setLate] = React.useState(false);
+  const [data, setData] = React.useState(cmpDataCache);
+  const scrollRef = React.useRef(null);
+  const uid = user && user.uid;
   React.useEffect(function () { hmLockScroll(); return hmUnlockScroll; }, []);
   React.useEffect(function () {
-    if (!window.HMNative || !user) return;
-    window.HMNative.prices(user.uid).then(function (p) { if (p) setPrices(function (o) { return Object.assign({}, o, p); }); }).catch(function () {});
-  }, [user]);
-  // Aperçu navigateur uniquement : `&trial=1` simule l'essai gratuit et le mensuel App Store.
-  React.useEffect(function () {
-    if (!window.HMNative && /[?&]trial=1/.test(location.search)) setPrices({ annual: '29,99 €', monthly: '9,99 €', annualNum: 29.99, monthlyNum: 9.99, trialDays: 7 });
+    if (/^(gate|cmp)/.test(src)) hmFunnel('vue', src);
+    hmFunnel('pw_vue');
+    hmOfferSeen();
+    if (!cmpDataCache) cmpLoadData().then(setData).catch(function () {});
+    const t = setTimeout(function () { setLate(true); }, 7000);
+    return function () { clearTimeout(t); };
   }, []);
-  /* Essai gratuit (offre de lancement Apple), affiché seulement si le compte
-     Apple y a droit, et seulement sur l'annuel. */
-  const trialDays = plan === 'annual' ? (prices.trialDays || 0) : 0;
-  const hasTrial = (prices.trialDays || 0) > 0;
-  // Remise calculée sur les vrais prix App Store (le mensuel de l'app diffère du site).
-  const discount = prices.annualNum && prices.monthlyNum
-    ? '−' + Math.floor((1 - prices.annualNum / (prices.monthlyNum * 12)) * 100) + '%'
-    : PRO_DISCOUNT;
-  const [trialStarted, setTrialStarted] = React.useState(false);
-  React.useEffect(function () { if (isPro && busy) { setBusy(false); setDone(true); } }, [isPro, busy]);
+  React.useEffect(function () { hmStoreLoad(uid); }, [uid]);
+  React.useEffect(function () { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [view, why]);
 
+  const hasTrial = !!(prices && prices.trialDays);
+  const trialDays = plan === 'annual' && prices ? prices.trialDays || 0 : 0;
+  const known = !!prices;
+  const told = React.useRef(false);
+  React.useEffect(function () {
+    if (!known || told.current) return;
+    told.current = true;
+    hmFunnel(hasTrial ? 'pw_essai' : 'pw_sansessai');
+  }, [known]);
+  // Compte créé pour payer : l'achat demandé reprend seul (sauf compte déjà Pro).
+  const started = React.useRef(false);
+  React.useEffect(function () {
+    if (!auto || started.current || !user || !proReady) return;
+    started.current = true;
+    if (isPro) onClose(); else buy();
+  }, [auto, user, proReady, isPro]);
+
+  const copy = pwCopy(src, from);
+  const prog = data ? hmProgram(data, cmpLoad()) : null;
+  const next = prog ? (prog.next ? prog.next.s : prog.after) : null;
+  const me = data ? cmpQuranPct(cmpLoad().words, data) : 0;
+  const mx = data ? cmpMaxQuranPct(data) : 0;
+  const discount = prices && prices.annualNum && prices.monthlyNum
+    ? Math.floor((1 - prices.annualNum / (prices.monthlyNum * 12)) * 100) : 0;
+  const endDate = new Date(Date.now() + (trialDays || 7) * 86400000);
+
+  function close() { hmFunnel('pw_ferme'); onClose(); }
+  function pick(id) { if (id !== plan) hmFunnel('pw_plan', id); setPlan(id); setMsg(''); }
+  function success(trial) {
+    hmFunnel('pw_ok', (trial ? 'essai-' : '') + plan);
+    setTrialOn(trial); setView('fini');
+    // Le Pro s'ouvre tout de suite ; le serveur le confirme quelques secondes après.
+    try { window.dispatchEvent(new Event('hm-pro-ok')); } catch (e) {}
+    const p = hmStoreCached();
+    if (p && p.trialDays) hmStoreSet(Object.assign({}, p, { trialDays: 0 }));
+    if (!window.HMNative) return;
+    /* Celui qui n'ouvre pas l'app pendant l'essai n'en garde rien (constaté le
+       08/12/2026) : son programme lui est rappelé chaque jour. Seulement s'il n'a
+       encore rien choisi : un rappel coupé à la main reste coupé. */
+    let rappel = false;
+    try { rappel = trial && !localStorage.getItem(HM_NOTIF_KEY); if (rappel) localStorage.setItem(HM_NOTIF_KEY, JSON.stringify({ on: true, hour: hmNotifPref().hour })); } catch (e) {}
+    hmStatusLoad(uid, true).then(function () {
+      return trial && window.HMNative.trialReminder ? window.HMNative.trialReminder(uid, true, hmTrialInfo()) : null;
+    }).catch(function () {}).then(hmAppScheduleDaily).then(function (ok) {
+      // Notifications refusées par la personne : on ne laisse pas « activé » affiché.
+      if (rappel) { try { if (ok) localStorage.setItem(HM_NOTIF_ASK_KEY, '1'); else localStorage.removeItem(HM_NOTIF_KEY); } catch (e) {} }
+    });
+  }
   function buy() {
-    if (!window.HMNative) { setMsg('Aperçu : la fenêtre de paiement Apple s\'ouvrira ici dans l\'app.'); return; }
-    setBusy(true); setMsg('');
+    hmFunnel('pwc', src);
+    if (/^(gate|cmp)/.test(src)) hmFunnel('clic', src);
+    if (!user) { onClose(); payAfterAuth(src, plan, from); return; }
+    if (!window.HMNative) {
+      // Aperçu : `&achat=ok` ou `&achat=annule` montre la suite.
+      const a = /[?&]achat=(ok|annule)/.exec(location.search);
+      if (a && a[1] === 'ok') success(trialDays > 0);
+      else if (a) { setWhy(''); setView('pourquoi'); }
+      else setMsg('Aperçu : la fenêtre de paiement Apple s’ouvrira ici dans l’app.');
+      return;
+    }
+    if (window.HMNative.tap) window.HMNative.tap();
     const withTrial = trialDays > 0;
-    window.HMNative.purchase(plan, user && user.uid).then(function (r) {
-      if (r.ok) {
-        setDone(true); setBusy(false);
-        if (withTrial) {
-          setTrialStarted(true);
-          // Rappel 2 jours avant la fin de l'essai (demande l'autorisation ici, au bon moment).
-          if (window.HMNative.trialReminder) window.HMNative.trialReminder(user && user.uid, true, hmTrialInfo()).catch(function () {});
-          /* Celui qui n'ouvre pas l'app pendant l'essai l'annule (constaté le
-             08/12/2026) : le rappel quotidien s'active d'office, coupable en 1 clic. */
-          try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(Object.assign({}, hmNotifPref(), { on: true }))); localStorage.setItem(HM_NOTIF_ASK_KEY, '1'); } catch (e) {}
-          hmAppScheduleDaily();
-        }
-        return;
-      }
+    setBusy(true); setMsg('');
+    window.HMNative.purchase(plan, uid).then(function (r) {
       setBusy(false);
-      if (!r.cancelled) setMsg('L\'achat n\'a pas abouti. Aucun montant n\'a été débité.');
-    }).catch(function () { setBusy(false); setMsg('L\'App Store ne répond pas. Réessaie dans un instant.'); });
+      if (r.ok) { success(r.trial == null ? withTrial : !!r.trial); return; }
+      if (r.cancelled) { hmFunnel('pw_annule', plan); setWhy(''); setView('pourquoi'); return; }
+      if (r.pending) { hmFunnel('pw_attente'); setView('offre'); setMsg('Ton paiement attend une validation. Le Pro s’ouvrira tout seul dès qu’elle est faite.'); return; }
+      hmFunnel('pw_erreur', r.error || 'refus');
+      setView('offre'); setMsg('L’achat n’a pas abouti. Aucun montant n’a été débité.');
+    }).catch(function (e) {
+      setBusy(false); setView('offre');
+      hmFunnel('pw_erreur', 'code-' + ((e && e.code) || 'inconnu'));
+      setMsg('L’App Store ne répond pas. Réessaie dans un instant.');
+    });
   }
   function restore() {
-    if (!window.HMNative) { setMsg('Aperçu : la restauration des achats passera par l\'App Store.'); return; }
+    if (!user) { onClose(); openAuth('login'); return; }
+    if (!window.HMNative) { setMsg('Aperçu : la restauration passera par l’App Store.'); return; }
     setBusy(true); setMsg('');
-    window.HMNative.restore(user && user.uid).then(function (r) {
+    window.HMNative.restore(uid).then(function (r) {
       setBusy(false);
-      if (r.ok) setDone(true); else setMsg('Aucun abonnement trouvé sur ce compte Apple.');
+      if (r.ok) success(false); else setMsg('Aucun abonnement actif trouvé sur ce compte Apple.');
     }).catch(function () { setBusy(false); setMsg('Restauration impossible pour le moment.'); });
   }
+  // Après l'achat : on reprend exactement là où la personne s'était arrêtée.
+  const stay = /^(gate-|auto-invocation|inv)/.test(src);
+  const invTodo = copy.inv && invDataCache ? (function () {
+    const got = invLoad().learned;
+    // Celle que la personne a touchée d'abord, puis le programme, puis les autres.
+    const asked = (/^inv-(.+)$/.exec(from || '') || [])[1];
+    const order = (asked ? [asked] : []).concat(HM_INV_PATH, invDataCache.items.map(function (x) { return x.id; }));
+    return order.filter(function (id, i) { return order.indexOf(id) === i && !got[id]; })
+      .map(function (id) { return invDataCache.items.find(function (x) { return x.id === id; }); }).filter(Boolean);
+  })() : [];
+  function finish() {
+    if (onDone) { onDone(); return; }
+    onClose();
+    if (src === 'auto-invocation' && invTodo[0]) { navigate('invocations/' + invTodo[0].id); return; }
+    if (stay) return;
+    // Le bouton dit « Continuer Al-Ikhlâs » : c'est bien elle qui s'ouvre.
+    const askedId = /^cmp-sourate-/.test(src) && copy.focus;
+    hmWantOpen = askedId ? { id: askedId } : next ? { id: next.id } : null;
+    navigate('comprendre');
+  }
+  function link(e, to) { e.preventDefault(); onClose(); navigate(to); }
 
-  const opt = function (id, title, price, sub, badge) {
-    const on = plan === id;
+  const half = !!(prog && prog.next && prog.next.half);
+  const askLabel = /^cmp-sourate-/.test(src) && copy.focus ? 'Continuer ' + copy.name : /^gate-taste/.test(src) ? 'Continuer la partie' : src === 'auto-invocation' && invTodo[0] ? 'Apprendre la suivante' : stay ? 'Continuer' : next ? (half ? 'Finir ' : 'Commencer ') + next.name : 'Commencer';
+  const cta = busy ? 'Connexion à l’App Store…' : trialDays ? 'Commencer mes ' + trialDays + ' jours gratuits' : !prices ? 'Continuer' : 'S’abonner · ' + (plan === 'annual' ? prices.annual + '/an' : prices.monthly + '/mois');
+  const due = !prices ? (late ? 'Le prix s’affichera à l’étape suivante.' : ' ')
+    : trialDays ? '0 € aujourd’hui, puis ' + prices.annual + '/an dès le ' + hmDateFr(endDate)
+    : plan === 'annual' ? 'Un an, tout compris' : hasTrial ? 'L’essai gratuit est sur l’annuel' : 'Renouvelé chaque mois';
+
+  /* ── Achat réussi ── */
+  if (view === 'fini') {
+    const todo = invTodo.length ? invTodo.slice(0, 5).map(function (x) { return { id: x.id, name: x.title }; })
+      : prog ? prog.items.filter(function (i) { return !i.done; }).slice(0, 5).map(function (i) { return { id: i.id, name: i.name, k: i.half ? 'la fin' : i.words + ' mots' }; }) : [];
     return (
-      <button key={id} role="radio" aria-checked={on} onClick={function () { setPlan(id); }} className={'app-plan' + (on ? ' on' : '')}>
-        {badge && <span className="app-plan-badge">{badge}</span>}
-        <span className="app-plan-t">{title}</span>
-        <span className="app-plan-p">{price}</span>
-        <span className="app-plan-s">{sub}</span>
-      </button>
+      <ModalPortal><div className="pw" role="dialog" aria-modal="true" aria-label="Héritage Pro est ouvert">
+        <div className="pw-scroll" ref={scrollRef}><div className="pw-in" style={{ paddingTop: 34 }}>
+          <div className="pw-moon" aria-hidden="true">🌙</div>
+          <h2 className="pw-t">Tout est ouvert.<br /><span>Qu’Allah te facilite.</span></h2>
+          <p className="pw-s">{trialOn ? (invTodo.length ? 'Tes 7 jours commencent. Une invocation par jour, apprise par cœur.' : 'Tes 7 jours commencent. Une sourate de ta prière par jour, et tu comprends ce que tu récites.') : 'Toutes les sourates, les 25 invocations, les quiz et les blind tests, sans limite.'}</p>
+          {todo.length > 0 && (
+            <div className="pw-box">
+              <div className="pw-box-t">Ton programme</div>
+              {todo.map(function (i, k) {
+                return <div key={i.id} className={'pw-day' + (k === 0 ? ' on' : '')}><span>{trialOn ? 'Jour ' + (k + 1) : k + 1}</span><b translate="no">{i.name}</b>{i.k && <i>{i.k}</i>}</div>;
+              })}
+            </div>
+          )}
+        </div></div>
+        <div className="pw-foot"><div className="pw-in"><button className="pw-cta" onClick={finish}><span translate="no">{askLabel}</span></button></div></div>
+      </div></ModalPortal>
     );
-  };
+  }
 
-  return (
-    <div className="pro-overlay" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.78)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div onClick={function (e) { e.stopPropagation(); }} className="app-sheet">
-        {done ? (
-          <div style={{ textAlign: 'center', padding: '18px 0 6px' }}>
-            <div style={{ fontSize: 44 }}>🌙</div>
-            <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 24, color: '#f0ede6', margin: '10px 0 6px' }}>{trialStarted ? 'Ton essai Pro commence' : 'Bienvenue dans le Pro'}</h2>
-            <p style={{ fontFamily: APP_F, fontSize: 14, color: 'rgba(240,237,230,0.65)', lineHeight: 1.6, margin: '0 0 18px' }}>Toutes les sourates sont débloquées.{trialStarted ? ' On te prévient 2 jours avant la fin de l’essai.' : ''} Qu'Allah te facilite ton apprentissage.</p>
-            <button className="app-btn" onClick={function () { onClose(); navigate('comprendre'); }}>Commencer</button>
-          </div>
-        ) : (
-          <>
-            <div className="app-sheet-grip" />
-            <div style={{ fontFamily: APP_F, fontSize: 11, fontWeight: 800, letterSpacing: '0.14em', color: APP_GOLD, textAlign: 'center' }}>HÉRITAGE PRO</div>
-            <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 23, color: '#f0ede6', textAlign: 'center', margin: '6px 0 16px', lineHeight: 1.25 }}>{HM_GOALS[(hmOnboard() || {}).goal] || HM_GOALS.priere}</h2>
-            {cmpDataCache && (function () {
-              const me = cmpQuranPct(cmpLoad().words, cmpDataCache), mx = cmpMaxQuranPct(cmpDataCache);
-              return mx ? <p style={{ fontFamily: APP_F, fontSize: 13.5, lineHeight: 1.5, color: 'rgba(240,237,230,0.7)', textAlign: 'center', margin: '-8px 0 16px' }}>Aujourd’hui, tu lis <b style={{ color: '#4ade80' }}>{cmpFmt(me)} %</b> des mots du Coran.<br />Avec Pro : jusqu’à <b style={{ color: APP_GOLD }}>{cmpFmt(mx)} %</b>.</p> : null;
-            })()}
-            <ProValue />
-            <div role="radiogroup" aria-label="Choisis ton abonnement" style={{ display: 'flex', gap: 10, margin: '18px 0 14px' }}>
-              {opt('annual', 'Annuel', prices.annual, hasTrial ? prices.trialDays + ' jours gratuits' : 'soit ' + PRO_EQ_MONTH + '/mois', discount)}
-              {opt('monthly', 'Mensuel', prices.monthly, 'par mois')}
-            </div>
-            <button className="app-btn" disabled={busy} onClick={buy}>{busy ? 'Connexion à l’App Store…' : trialDays ? 'Commencer mes ' + trialDays + ' jours gratuits' : 'S’abonner'}</button>
-            {trialDays > 0 && (
-              <div className="app-tl">
-                {[['Aujourd’hui', '0 € · tout le Pro est débloqué'], ['Jour ' + Math.max(1, trialDays - 2), 'On te prévient : tu gardes ou tu annules'], ['Jour ' + trialDays, prices.annual + ' pour l’année, si tu gardes le Pro']].map(function (r, i) {
-                  return <div key={i} className="app-tl-r"><span className={'app-tl-d' + (i === 0 ? ' on' : '')} /><div><b>{r[0]}</b><span>{r[1]}</span></div></div>;
-                })}
+  /* ── Achat abandonné : une question, une réponse utile ── */
+  if (view === 'pourquoi') {
+    const rep = !why ? null
+      : why === 'prix' ? { t: hasTrial ? 'Tu ne paies rien aujourd’hui' : 'L’annuel est le plus doux', d: hasTrial ? 'Tu as 7 jours pour te faire ton avis. Ensuite, l’annuel revient à ' + (prices.annualMonth || 'quelques euros') + ' par mois.' : 'L’annuel revient à ' + ((prices && prices.annualMonth) || 'quelques euros') + ' par mois, pour toute l’année.' }
+      : why === 'oubli' ? { t: 'On te le rappelle', d: 'Accepte les notifications : deux jours avant la fin, tu reçois la date, le prix et les mots que tu as appris. Tout se gère dans Réglages › ton nom › Abonnements.' }
+      : why === 'carte' ? { t: 'Il faut un moyen de paiement Apple', d: 'Carte, PayPal ou opérateur mobile selon ton pays. Tu l’ajoutes une fois à ton compte Apple' + (hasTrial ? ', et rien n’est débité pendant 7 jours.' : '.') }
+      : { t: 'Prends ton temps', d: 'Al-Fâtiha, le verset du jour et trois invocations restent ouverts. Ton programme t’attend sur l’accueil.' };
+    return (
+      <ModalPortal><div className="pw" role="dialog" aria-modal="true" aria-label="Achat annulé">
+        <button className="pw-x" aria-label="Fermer" onClick={close}>✕</button>
+        <div className="pw-scroll" ref={scrollRef}><div className="pw-in" style={{ paddingTop: rep ? '20vh' : '9vh' }}>
+          {!rep ? (
+            <>
+              <h2 className="pw-t">Rien n’a été débité.<br /><span>Qu’est-ce qui te retient ?</span></h2>
+              <p className="pw-s">Ta réponse nous aide à améliorer l’app.</p>
+              <div className="pw-why">
+                {PW_WHY.map(function (w) { return <button key={w[0]} onClick={function () { hmFunnel('pw_raison', w[0]); if (hasTrial) setPlan('annual'); setWhy(w[0]); }}>{w[1]}<span aria-hidden="true">›</span></button>; })}
               </div>
-            )}
-            {msg && <p className="app-note" style={{ textAlign: 'center' }}>{msg}</p>}
-            <p className="app-legal">
-              {trialDays ? 'Essai gratuit de ' + trialDays + ' jours, puis abonnement annuel à ' + prices.annual : 'Abonnement ' + (plan === 'annual' ? 'annuel à ' + prices.annual : 'mensuel à ' + prices.monthly)}, renouvelé automatiquement sauf résiliation au moins 24 h avant la fin {trialDays ? 'de l’essai ou de la période' : 'de la période'}. Paiement débité sur ton compte Apple ; gère ou résilie ton abonnement dans Réglages › [ton nom] › Abonnements.
-              {' '}<a href="#cgu" onClick={function (e) { e.preventDefault(); onClose(); navigate('cgu'); }}>Conditions</a> · <a href="#confidentialite" onClick={function (e) { e.preventDefault(); onClose(); navigate('confidentialite'); }}>Confidentialité</a>
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 18 }}>
-              <button className="app-link" disabled={busy} onClick={restore}>Restaurer mes achats</button>
-              <button className="app-link" onClick={onClose}>Plus tard</button>
-            </div>
-          </>
+            </>
+          ) : (
+            <>
+              <h2 className="pw-t"><span>{rep.t}</span></h2>
+              <p className="pw-s" style={{ fontSize: 15.5 }}>{rep.d}</p>
+              {why === 'carte' && <button className="pw-2nd" onClick={function () { hmFunnel('clic', 'pw-carte'); if (window.HMNative && window.HMNative.billing) window.HMNative.billing(); }}>Ajouter un moyen de paiement</button>}
+              {why === 'prix' && prices && prices.monthly && <button className="pw-2nd" onClick={function () { pick('monthly'); setView('offre'); }}>Voir le mensuel à {prices.monthly}</button>}
+            </>
+          )}
+        </div></div>
+        {rep && (
+          <div className="pw-foot"><div className="pw-in">
+            {why === 'voir'
+              ? <button className="pw-cta" onClick={close}>Continuer</button>
+              : <><button className="pw-cta" disabled={busy} onClick={buy}>{cta}</button><p className="pw-due">{due}</p></>}
+          </div></div>
         )}
-      </div>
-    </div>
+      </div></ModalPortal>
+    );
+  }
+
+  /* ── L'offre ── */
+  return (
+    <ModalPortal><div className="pw" role="dialog" aria-modal="true" aria-label="Héritage Pro">
+      <button className="pw-x" aria-label="Fermer" onClick={close}>✕</button>
+      <div className="pw-scroll" ref={scrollRef}><div className="pw-in">
+        <AppStar />
+        <div className="pw-eye">✦ Héritage Pro</div>
+        <h2 className="pw-t">{copy.t}<br /><span translate={copy.focus || copy.inv ? 'no' : undefined}>{copy.g}</span></h2>
+        <p className="pw-s">{copy.s}</p>
+
+        {copy.inv
+          ? <div className="pw-moments">{PW_MOMENTS.map(function (x) { return <span key={x}>{x}</span>; })}</div>
+          : prog && <div className="pw-path"><HmPath items={prog.items} focus={copy.focus && HM_PATH.indexOf(copy.focus) >= 0 ? copy.focus : null} /></div>}
+
+        {trialDays > 0 && (
+          <div className="pw-box pw-tl">
+            <div className="pw-box-t">{trialDays} jours gratuits, 0 € aujourd’hui</div>
+            {[['Aujourd’hui', 'Tout s’ouvre : les sourates, les invocations, les jeux.'],
+              ['Jour ' + (trialDays - 2), 'Ton bilan : les mots du Coran que tu as appris.'],
+              ['Jour ' + trialDays, 'Ton abonnement commence : ' + prices.annual + ' par an.']].map(function (r, i) {
+              return <div key={i} className={'pw-tl-r' + (i === 0 ? ' on' : '')}><i aria-hidden="true" /><div><b>{r[0]}</b><span>{r[1]}</span></div></div>;
+            })}
+          </div>
+        )}
+
+        <ul className="pw-gains">
+          {[
+            ['🤲', 'Tu sais ce que tu dis dans ta prière', 'Chaque mot de tes sourates, écouté et compris.'],
+            ['📖', 'Tu reconnais un mot du Coran sur deux', mx ? (me > 0 ? 'De ' + cmpFmt(me) + ' % aujourd’hui à ' : 'Jusqu’à ') + cmpFmt(mx) + ' % avec les 38 sourates du Juz ‘Amma.' : 'Les 38 sourates du Juz ‘Amma, mot à mot.'],
+            ['🌙', 'Tu as une invocation pour chaque moment', '25 invocations du Coran, à apprendre par cœur.', 'inv'],
+            ['✦', 'Tu joues sans limite', '740 questions de quiz, 114 sourates au Blind Test.', 'jeu'],
+          ].sort(function (a, b) {
+            // Ce que la personne est venue chercher passe en premier.
+            const w = copy.inv ? 'inv' : /blindtest|quiz/.test(src) ? 'jeu' : '';
+            return (b[3] === w && w ? 1 : 0) - (a[3] === w && w ? 1 : 0);
+          }).map(function (g) {
+            return <li key={g[1]}><span aria-hidden="true">{g[0]}</span><div><b>{g[1]}</b><i>{g[2]}</i></div></li>;
+          })}
+        </ul>
+
+        <figure className="pw-avis">
+          <div aria-label="5 étoiles sur 5">★★★★★</div>
+          <blockquote>« {PRO_AVIS[0].t} »</blockquote>
+          <figcaption>{PRO_AVIS[0].n} · {MEMBERS_COUNT} membres apprennent avec Héritage</figcaption>
+        </figure>
+
+        {prices && (
+          <p className="pw-legal">
+            {trialDays ? 'Essai gratuit de ' + trialDays + ' jours, puis abonnement annuel à ' + prices.annual : plan === 'annual' ? 'Abonnement annuel à ' + prices.annual : 'Abonnement mensuel à ' + prices.monthly}, renouvelé automatiquement sauf résiliation au moins 24 h avant la fin {trialDays ? 'de l’essai ou de la période' : 'de la période'}. Paiement débité sur ton compte Apple ; l’abonnement se gère dans Réglages › [ton nom] › Abonnements.
+          </p>
+        )}
+      </div></div>
+
+      <div className="pw-foot"><div className="pw-in">
+        <div className="pw-plans" role="radiogroup" aria-label="Choisis ton abonnement">
+          <button role="radio" aria-checked={plan === 'annual'} className={'pw-p' + (plan === 'annual' ? ' on' : '')} onClick={function () { pick('annual'); }}>
+            <span className="pw-p-h">Annuel{discount > 0 && <em>−{discount} %</em>}</span>
+            <span className="pw-p-v">{prices ? prices.annual : '…'}<small>/an</small></span>
+            <span className="pw-p-s">{hasTrial ? prices.trialDays + ' jours gratuits' : ''}{hasTrial && prices.annualMonth ? ' · ' : ''}{prices && prices.annualMonth ? (hasTrial ? '' : 'soit ') + prices.annualMonth + '/mois' : ''}</span>
+          </button>
+          <button role="radio" aria-checked={plan === 'monthly'} className={'pw-p m' + (plan === 'monthly' ? ' on' : '')} onClick={function () { pick('monthly'); }}>
+            <span className="pw-p-h">Mensuel</span>
+            <span className="pw-p-v">{prices ? prices.monthly : '…'}<small>/mois</small></span>
+            <span className="pw-p-s">{hasTrial ? 'sans essai' : 'chaque mois'}</span>
+          </button>
+        </div>
+        {msg && <p className="pw-msg" role="status">{msg}</p>}
+        <button className="pw-cta" disabled={busy} onClick={buy}>{cta}</button>
+        <p className="pw-due">{due}</p>
+        <p className="pw-sout">{HM_SUPPORT}</p>
+        <div className="pw-links">
+          <button disabled={busy} onClick={restore}>Restaurer</button>
+          <a href="#cgu" onClick={function (e) { link(e, 'cgu'); }}>Conditions</a>
+          <a href="#confidentialite" onClick={function (e) { link(e, 'confidentialite'); }}>Confidentialité</a>
+        </div>
+      </div></div>
+    </div></ModalPortal>
   );
 }
 
@@ -11518,7 +12428,7 @@ function App() {
       window.history.replaceState(null, '', window.location.pathname);
       return 'payment-success';
     }
-    const h = window.location.hash.slice(1);
+    const h = hmRoute(window.location.hash.slice(1));
     // Pages auth-only: ne pas restaurer depuis le hash sans session active.
     // `subscription` en est volontairement exclu : c'est la page d'offre, donc
     // la cible naturelle des liens d'email et des pubs. Elle gère déjà
@@ -11563,30 +12473,60 @@ function App() {
   // on enchaîne automatiquement sur le checkout mis en attente.
   const [pendingCheckout, setPendingCheckout] = React.useState(null);
 
-  /* Mode app : la page d'abonnement demande un achat par événement (elle n'a
-     pas accès à ce state). */
+  /* ── App : fenêtre Pro et statut Apple ──
+     `paywall` = { src, plan, auto } : une seule fenêtre pour toute l'app.
+     `pendingPay` = l'achat demandé sans compte, repris après l'inscription.
+     `proLocal` = le compte pour qui Apple vient de confirmer le Pro : tout
+     s'ouvre aussitôt, sans attendre le serveur. */
+  const [paywall, setPaywall] = React.useState(null);
+  const [pendingPay, setPendingPay] = React.useState(null);
+  const [proLocal, setProLocal] = React.useState('');
+  const [authSlow, setAuthSlow] = React.useState(false);
+  const userRef = React.useRef(null);
+  userRef.current = user;
   React.useEffect(function () {
     if (!HM_NATIVE) return;
-    function onBuy(e) { const pl = e.detail && e.detail.plan; setQuickCheckoutPlan(pl || hmDefaultPlan()); setQuickCheckoutMethod('native'); }
+    function onBuy(e) { const pl = e.detail && e.detail.plan; setPaywall({ src: 'abonnement', plan: pl }); }
+    function onPro() { if (userRef.current) setProLocal(userRef.current.uid); }
     window.addEventListener('hm-buy', onBuy);
+    window.addEventListener('hm-pro-ok', onPro);
+    const slow = setTimeout(function () { setAuthSlow(true); }, 2500);
     // Aperçu local uniquement (?app=1&buy=1) : ouvre la fenêtre d'achat.
     if (HM_PREVIEW_BUY) setTimeout(function () { onBuy({ detail: {} }); }, 300);
-    return function () { window.removeEventListener('hm-buy', onBuy); };
+    return function () { clearTimeout(slow); window.removeEventListener('hm-buy', onBuy); window.removeEventListener('hm-pro-ok', onPro); };
   }, []);
   /* Rappel quotidien : replanifié à l'ouverture et à chaque retour dans l'app,
      pour que le texte suive la série et qu'un verset déjà fait ne sonne pas. */
   React.useEffect(function () {
     if (!HM_NATIVE) return;
     function run() { hmAppScheduleDaily(); }
+    /* Retour dans l'app : on relit l'état Apple. S'il y avait un paiement refusé,
+       on force la réponse — la personne revient peut-être de le régler. */
+    function back() {
+      run();
+      const u = userRef.current;
+      if (u) hmStatusLoad(u.uid, !!(HM_STORE.status && HM_STORE.status.billingIssue)).then(function (s) { if (s && s.active) setProLocal(u.uid); });
+    }
     run();
-    window.addEventListener('hm-resume', run);
-    return function () { window.removeEventListener('hm-resume', run); };
+    window.addEventListener('hm-resume', back);
+    return function () { window.removeEventListener('hm-resume', back); };
   }, []);
-  /* Essai Pro en cours : rappel 2 jours avant la fin, replanifié à chaque
-     ouverture (sans redemander l'autorisation des notifications). */
+  /* Connexion : prix et essai de l'App Store demandés tout de suite (la fenêtre
+     Pro s'ouvre complète), état de l'abonnement, puis le rappel de l'essai en
+     cours (sans redemander l'autorisation des notifications). */
   React.useEffect(function () {
-    if (!HM_NATIVE || !user || !window.HMNative || !window.HMNative.trialReminder) return;
-    window.HMNative.trialReminder(user.uid, false, hmTrialInfo()).catch(function () {});
+    if (!HM_NATIVE) return;
+    HM_STORE.status = null;
+    HM_STORE.uid = user ? user.uid : '';
+    setProLocal('');
+    if (!user) return;
+    const uid = user.uid;
+    Promise.all([hmStoreLoad(uid), hmStatusLoad(uid)]).then(function (r) {
+      if (!userRef.current || userRef.current.uid !== uid) return;
+      if (r[1] && r[1].active) setProLocal(uid);
+      hmAppScheduleDaily();
+      if (window.HMNative && window.HMNative.trialReminder) window.HMNative.trialReminder(uid, false, hmTrialInfo()).catch(function () {});
+    }).catch(function () {});
   }, [user && user.uid]);
 
   // navigate wrapper — scroll to top even if page doesn't change (ex: logo click depuis home)
@@ -11621,8 +12561,10 @@ function App() {
   // Handle browser back/forward
   React.useEffect(function () {
     function onHashChange() {
-      const h = window.location.hash.slice(1);
-      setPage(h || 'home');
+      const raw = window.location.hash.slice(1), h = hmRoute(raw);
+      setPage(h);
+      // « comprendre/falaq » : même page peut-être, mais une autre sourate.
+      if (raw && h !== raw) setNavKey(function (k) { return k + 1; });
     }
     window.addEventListener('hashchange', onHashChange);
     return function () {window.removeEventListener('hashchange', onHashChange);};
@@ -11761,7 +12703,7 @@ function App() {
   React.useEffect(function () {
     if (!user || !firstLessonRef.current) return;
     firstLessonRef.current = false;
-    hmWantOpen = { surah: 1, mode: 'discover' };
+    hmWantOpen = { surah: 1 };
     navigate('comprendre');
   }, [user, afterAuth]);
 
@@ -11867,11 +12809,13 @@ function App() {
   /* `isPro` vu par toute l'interface = abonné OU en essai. Un seul drapeau à
      tester partout, donc aucun endroit ne peut oublier l'essai. `paidPro` reste
      disponible pour ce qui doit distinguer les deux. */
-  const trialing = !isPro && trialLeft > 0;
+  const proNow = isPro || (!!user && proLocal === user.uid);
+  const trialing = !proNow && trialLeft > 0;
   const authCtx = {
     user,
-    isPro: isPro || trialing,
-    paidPro: isPro,
+    isPro: proNow || trialing,
+    paidPro: proNow,
+    proReady: proResolved || proNow,
     trialing,
     trialLeft,
     legacy: hmIsLegacy(user),
@@ -11882,8 +12826,13 @@ function App() {
        l'inscription, qui est le defaut voulu. */
     openAuth: (mode) => { setAuthMode(mode === 'login' ? 'login' : 'signup'); setShowAuth(true); },
     checkoutIntent: !!pendingCheckout,
+    // App : ouvre la fenêtre Pro. `src` = ce qui l'a ouverte (titre et mesure).
+    openPaywall: (src, plan) => setPaywall({ src: src || 'accueil-app', plan: plan }),
+    // Achat demandé sans compte : on le crée, puis l'achat reprend seul.
+    payAfterAuth: (src, plan, from) => { setPendingPay({ src: src, plan: plan, from: from }); setPendingCheckout('native'); setAuthMode('signup'); setShowAuth(true); },
     openQuickCheckout: (method, plan) => {
       hmFunnel('clic', hmFunnelLast);
+      if (HM_NATIVE) { setPaywall({ src: hmFunnelLast || 'accueil-app', plan: plan }); return; }
       setQuickCheckoutPlan(plan === 'monthly' || plan === 'annual' ? plan : hmDefaultPlan());
       setQuickCheckoutPicked(plan === 'monthly' || plan === 'annual');
       if (!user) { setPendingCheckout(method || 'card'); setShowAuth(true); return; }
@@ -11898,12 +12847,13 @@ function App() {
          annonçait encore l'essai. Le serveur refuse les doublons. */
       if (type === 'signup') hmSendWelcomeEmail();
       if (pendingCheckout) {
-        setQuickCheckoutMethod(pendingCheckout);
+        if (HM_NATIVE) { setPaywall(Object.assign({ auto: true }, pendingPay)); setPendingPay(null); }
+        else setQuickCheckoutMethod(pendingCheckout);
         setPendingCheckout(null);
         return;
       }
       if (type === 'signup') {
-        const onAct = page === 'comprendre' || page === 'blind-test' || page === 'test' || page === 'quiz' || page.indexOf('quiz-') === 0;
+        const onAct = page === 'comprendre' || page === 'blind-test' || page === 'test' || page === 'quiz' || page.indexOf('quiz-') === 0 || page.indexOf('invocations') === 0;
         if (!onAct) { firstLessonRef.current = true; setAfterAuth(function (n) { return n + 1; }); }
       }
       /* Plus d'écran de bienvenue à l'inscription : sans essai, il n'y a rien
@@ -11914,10 +12864,9 @@ function App() {
 
   const wrap = (children) => (
     <AuthContext.Provider value={authCtx}>
-      {showAuth && <AuthModal initialTab={authMode} onClose={() => { setShowAuth(false); setPendingCheckout(null); }} />}
-      {quickCheckoutMethod && (HM_NATIVE
-        ? <NativeBuyModal initialPlan={quickCheckoutPlan} onClose={() => setQuickCheckoutMethod(null)} navigate={navigate} />
-        : <QuickCheckoutModal initialMethod={quickCheckoutMethod} initialPlan={quickCheckoutPlan} planPicked={quickCheckoutPicked} onClose={() => setQuickCheckoutMethod(null)} />)}
+      {showAuth && <AuthModal initialTab={authMode} onClose={() => { setShowAuth(false); setPendingCheckout(null); setPendingPay(null); }} />}
+      {paywall && <AppPaywall src={paywall.src || 'accueil-app'} from={paywall.from} initialPlan={paywall.plan} auto={paywall.auto} onClose={() => setPaywall(null)} navigate={navigate} />}
+      {!HM_NATIVE && quickCheckoutMethod && <QuickCheckoutModal initialMethod={quickCheckoutMethod} initialPlan={quickCheckoutPlan} planPicked={quickCheckoutPicked} onClose={() => setQuickCheckoutMethod(null)} />}
       {showTrialWelcome && <TrialWelcomeModal onClose={() => setShowTrialWelcome(false)} navigate={navigate} />}
       <div className="nav-progress" aria-hidden="true" />
       {/* La cle change a chaque navigation, meme vers la meme page : React
@@ -11939,6 +12888,8 @@ function App() {
     if (!user && hmAppTrialUsed(kind) && hmTrialLive !== kind) return wrap(<AppGate page={page} navigate={navigate} />);
   }
   if (HM_NATIVE && hmAppTrialKind(page) !== hmTrialLive) hmTrialLive = '';
+  // Le temps de savoir si un compte est ouvert : rien, plutôt qu'un accueil qui change.
+  if (HM_NATIVE && page === 'home' && user === undefined && !authSlow) return wrap(<div style={{ minHeight: '100vh' }} />);
   if (page === 'blind-test') return wrap(<BlindTestPage navigate={navigate} />);
   if (page === 'quiz') return wrap(<QuizPage navigate={navigate} />);
   if (page.startsWith('quiz-')) {
@@ -11955,6 +12906,7 @@ function App() {
   if (page === 'test') return wrap(<><Navbar navigate={navigate} /><TestPage navigate={navigate} /></>);
   if (page === 'comprendre') return wrap(<ComprendrePage navigate={navigate} />);
   if (page === 'invocations' || page.indexOf('invocations/') === 0) return wrap(<InvocationsPage navigate={navigate} invId={page.split('/')[1] || null} />);
+  if (HM_NATIVE && (page === 'start' || page === 'subscription')) return wrap(<AppOfferRedirect navigate={navigate} />);
   if (page === 'start') return wrap(<StartPage navigate={navigate} />);
   if (page === 'subscription') return wrap(<><Navbar navigate={navigate} /><SubscriptionPage navigate={navigate} /></>);
   if (page === 'payment-success') return wrap(<PaymentSuccessPage navigate={navigate} />);
