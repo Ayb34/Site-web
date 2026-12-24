@@ -10784,7 +10784,7 @@ function AppProfile({ navigate }) {
         const off = Object.assign({}, next, { on: false });
         try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
         setNotif(off);
-        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage Musulman.');
+        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage ☾.');
       } else setNotifMsg(next.on ? 'C\'est noté : rappel chaque jour à ' + next.hour + ' h, sauf si tu as déjà fait ton verset.' : '');
     });
   }
@@ -11402,7 +11402,7 @@ function AppRappelAsk() {
       const off = Object.assign({}, next, { on: false });
       try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
       setPref(off);
-      setMsg('Notifications refusées : tu peux les activer dans Réglages › Héritage Musulman.');
+      setMsg('Notifications refusées : tu peux les activer dans Réglages › Héritage ☾.');
     });
   }
   return (
@@ -11669,7 +11669,7 @@ function AppHome({ navigate }) {
         const off = Object.assign({}, next, { on: false });
         try { localStorage.setItem(HM_NOTIF_KEY, JSON.stringify(off)); } catch (e) {}
         setNotif(off);
-        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage Musulman.');
+        setNotifMsg('Notifications refusées : active-les dans Réglages › Héritage ☾.');
       } else setNotifMsg(next.on ? 'C’est noté : rappel chaque jour à ' + next.hour + ' h, sauf si tu as déjà fait ton verset.' : '');
     });
   }
