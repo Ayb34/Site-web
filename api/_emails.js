@@ -271,7 +271,7 @@ function emailFin(prenom) {
       <p style="${p}">Ton compte reste actif et ta progression est intacte. Ce que tu as appris ne t'est pas repris : tu peux continuer, simplement à un rythme plus lent.</p>
       ${colonnes(
         ['Une partie de Quiz par jour', 'Une partie de Blind Test par jour', 'Al-Fâtiha et Al-Ikhlâs, toujours'],
-        ['Le Juz ʿAmma complet, 38 sourates', 'Les 740 questions, tous niveaux', 'Les 114 sourates du Blind Test']
+        ['Al-Fâtiha et tout le Juz ʿAmma, 38 sourates', 'Les 740 questions, tous niveaux', 'Les 114 sourates du Blind Test']
       )}
       <p style="${p}">Si les deux jours t'ont servi, l'abonnement rouvre tout. Sinon, reviens quand tu veux : la partie du jour t'attend, et elle restera gratuite.</p>
       ${PRIX}
@@ -301,7 +301,7 @@ function emailReouverture(finTexte) {
       <h1 style="${h1}">Tout le site t'est ouvert<br>jusqu'à <span style="color:${OR_CLAIR};">${finTexte}</span>.</h1>
       <p style="${p}">Tu as créé un compte sur Héritage Musulman, mais l'accès complet ne s'est jamais ouvert pour toi. C'est réparé : <strong style="color:${TEXTE};">tout est déverrouillé sur ton compte dès maintenant</strong>. Rien à faire, rien à saisir, aucune carte bancaire.</p>
       ${colonnes(
-        ['Le Juz ʿAmma complet — 38 sourates mot à mot', 'Les 740 questions, du Débutant à l\'Avancé', 'Les 114 sourates du Blind Test', 'Aucune limite quotidienne'],
+        ['Al-Fâtiha et tout le Juz ʿAmma, 38 sourates mot à mot', 'Les 740 questions, du Débutant à l\'Avancé', 'Les 114 sourates du Blind Test', 'Aucune limite quotidienne'],
         [],
         'CE QUI EST OUVERT'
       )}
@@ -409,7 +409,7 @@ function emailOffreLancement(prenom, mots) {
     urlSite,
     '<b>Jusqu’à dimanche minuit : l’abonnement à 4,99 € par mois</b>',
     'C’est l’offre de lancement du site. Dès lundi, le mensuel passe à 7,90 €. Si tu t’abonnes avant, tu gardes 4,99 € tant que ton abonnement reste actif.',
-    'Ce que ça t’ouvre : les 38 sourates du Juz ‘Amma en mot à mot, avec l’audio (plus d’un mot du Coran sur deux), et le Quiz et le Blind Test sans limite.',
+    'Ce que ça t’ouvre : Al-Fâtiha et tout le Juz ‘Amma en mot à mot, avec l’audio (plus d’un mot du Coran sur deux), et le Quiz et le Blind Test sans limite.',
     urlPaye,
     'Sans engagement, annulable en un clic, et remboursé sous 14 jours si ça ne te convient pas.',
     'Le Prophète ﷺ a dit : « Celui qui lit le Coran en butant, et pour qui c’est difficile, aura deux récompenses. » (Bukhari 4937, Muslim 798). Ce n’est pas l’abonnement qui est récompensé, c’est l’effort d’apprendre. Le site est là pour te le rendre plus simple.',

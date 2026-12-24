@@ -1017,7 +1017,7 @@ function ProBuyButton({ plan, onClick }) {
    membres, et les garanties qui retirent le risque. */
 const PRO_GAINS = [
   ['🕌', 'Comprends chaque mot de ta prière', "Al-Falaq, An-Nâs, Al-Kawthar, Al-'Asr… les sourates que tu récites chaque jour, enfin comprises mot par mot."],
-  ['📖', "Plus d'un mot du Coran sur deux", "Les 38 sourates du Juz 'Amma : leurs mots reviennent dans tout le Coran. Tu les reconnaîtras partout."],
+  ['📖', "Plus d'un mot du Coran sur deux", "Al-Fâtiha et tout le Juz 'Amma : leurs mots reviennent dans tout le Coran. Tu les reconnaîtras partout."],
   ['🔥', 'Un peu chaque jour', 'Écoute, comprends, joue. Dans les transports, après le fajr, avant de dormir.'],
   ['∞', 'Quiz et Blind Test sans limite', '740 questions, 114 sourates : autant de parties que tu veux.'],
 ];
@@ -2669,7 +2669,7 @@ function FeatureCards({ navigate }) {
       hook: 'Tu pries en arabe depuis des années — sans vraiment comprendre les mots.',
       desc: "Apprends le Coran mot à mot. Le Juz 'Amma seul te donne plus de la moitié des mots du Coran — ils reviennent partout. Écoute, comprends, joue, et un jour tu comprends ta prière.",
       free: HM_TASTE ? 'Al-Fâtiha offerte · le verset du jour' : 'Al-Fâtiha et Al-Ikhlâs offertes · écoute de tout le Juz \'Amma',
-      pro: "Le Juz 'Amma complet — 38 sourates, 571 versets",
+      pro: "Al-Fâtiha et tout le Juz 'Amma — 38 sourates, 571 versets",
       accent: { from:'rgba(30,22,4,0.97)', to:'rgba(8,6,1,0.99)', border:'rgba(200,167,39,0.32)', glow:'rgba(200,167,39,0.16)', line:'#c8a727' },
       page: 'comprendre',
     },
@@ -2818,7 +2818,7 @@ function ComparisonTable({ navigate }) {
      grandir, et on ne paie pas pour ce à quoi on ne s'est pas attaché. */
   { text: 'Progression, statistiques et série', ok: true },
   { text: '🔒 Sans limite quotidienne', ok: false },
-  { text: '🔒 Le Juz \'Amma complet — 38 sourates', ok: false }];
+  { text: '🔒 Tout le Juz \'Amma — 37 sourates', ok: false }];
 
   const proItems = [
   { text: 'Quiz illimités · tous niveaux · toutes catégories', icon: '🧠' },
@@ -3315,7 +3315,7 @@ function SoftPaywall({ navigate }) {
         {/* Value stack */}
         <div className="soft-paywall-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 36, textAlign: 'left' }}>
           {[
-            { icon: '📖', title: 'Comprendre le Coran', desc: "Le Juz 'Amma mot à mot — 38 sourates" },
+            { icon: '📖', title: 'Comprendre le Coran', desc: "Al-Fâtiha et le Juz 'Amma, mot à mot" },
             { icon: '🧠', title: 'Quiz illimités', desc: 'Tous niveaux, toutes catégories' },
             { icon: '🎵', title: 'Blind test complet', desc: '114 sourates à reconnaître' },
             { icon: '📅', title: 'Nouveau contenu', desc: 'Ajouté régulièrement incha\'Allah' },
@@ -3398,7 +3398,7 @@ function StartPage({ navigate }) {
       title: 'Comprends le Coran',
       desc: 'Apprends le Coran mot à mot, verset par verset, avec audio et phonétique. Quelques dizaines de mots suffisent à saisir une grande partie du Coran — comprends enfin ce que tu récites dans ta prière.',
       free: [HM_TASTE ? 'Al-Fâtiha en entier' : 'Al-Fâtiha et Al-Ikhlâs en entier', 'Le verset du jour, chaque jour'],
-      pro: ["Le Juz 'Amma en entier — 38 sourates, 571 versets", 'Nouvelles sourates régulièrement', 'Suivi de progression complet'],
+      pro: ["Al-Fâtiha et tout le Juz 'Amma — 38 sourates, 571 versets", 'Nouvelles sourates régulièrement', 'Suivi de progression complet'],
       cta: '📖 Essayer Comprendre le Coran', page: 'comprendre',
     },
     {
@@ -12122,7 +12122,7 @@ function pwCopy(src, from) {
     return { t: 'Tu comprends déjà', g: n + ' mot' + (n > 1 ? 's' : '') + ' du Coran', s: 'Avec tout le Juz ‘Amma, tu reconnaîtras un mot du Coran sur deux.' };
   }
   if (goal === 'invocations') return { inv: true, t: 'Une invocation', g: 'pour chaque moment', s: 'Les 25 invocations du Coran, à apprendre par cœur. Et chaque mot des sourates de ta prière.' };
-  if (goal === 'coran') return { t: 'Comprends tout', g: 'le Juz ‘Amma', s: 'Les 38 sourates, mot à mot, en commençant par celles de ta prière.' };
+  if (goal === 'coran') return { t: 'Comprends tout', g: 'le Juz ‘Amma', s: '37 sourates, plus Al-Fâtiha, mot à mot. On commence par celles de ta prière.' };
   if (goal === 'arabe') return { t: 'Apprends les mots', g: 'les plus fréquents du Coran', s: 'Ils reviennent partout. Tu les reconnaîtras à chaque lecture.' };
   if (goal === 'enfants') return { t: 'Comprends-les,', g: 'pour mieux transmettre', s: 'Les sourates que tes enfants apprennent en premier, mot à mot.' };
   return { t: 'Comprends chaque mot', g: 'de ta prière', s: 'Les sourates que tu récites chaque jour, mot à mot, avec leur sens.' };
@@ -12369,7 +12369,7 @@ function AppPaywall({ src: srcNow, from: fromNow, initialPlan, auto, onClose, on
         <ul className="pw-gains">
           {[
             ['🤲', 'Tu sais ce que tu dis dans ta prière', 'Chaque mot de tes sourates, écouté et compris.'],
-            ['📖', 'Tu reconnais un mot du Coran sur deux', mx ? (me > 0 ? 'De ' + cmpFmt(me) + ' % aujourd’hui à ' : 'Jusqu’à ') + cmpFmt(mx) + ' % avec les 38 sourates du Juz ‘Amma.' : 'Les 38 sourates du Juz ‘Amma, mot à mot.'],
+            ['📖', 'Tu reconnais un mot du Coran sur deux', mx ? (me > 0 ? 'De ' + cmpFmt(me) + ' % aujourd’hui à ' : 'Jusqu’à ') + cmpFmt(mx) + ' % avec Al-Fâtiha et tout le Juz ‘Amma.' : 'Al-Fâtiha et tout le Juz ‘Amma, mot à mot.'],
             ['🌙', 'Tu as une invocation pour chaque moment', '25 invocations du Coran, à apprendre par cœur.', 'inv'],
             ['✦', 'Tu joues sans limite', '740 questions de quiz, 114 sourates au Blind Test.', 'jeu'],
           ].sort(function (a, b) {
