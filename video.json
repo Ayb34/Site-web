@@ -1,0 +1,20 @@
+{
+ "note": "Videos en ligne : la plus recente en premier. du = date et heure de sortie (heure de Paris). type = invocation ou sourate, id = identifiant dans invocations.json ou comprendre.json. offert = true ouvre l'invocation sans Pro pendant 3 jours.",
+ "videos": [
+  {
+   "du": "2026-12-25T20:00:00+01:00",
+   "type": "sourate",
+   "id": "zalzala"
+  },
+  {
+   "du": "2026-12-25T17:00:00+01:00",
+   "type": "invocation",
+   "id": "asiya"
+  },
+  {
+   "du": "2026-12-24T17:00:00+01:00",
+   "type": "invocation",
+   "id": "yaqub"
+  }
+ ]
+}

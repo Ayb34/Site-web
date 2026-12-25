@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 const SURAH = {
   2: 'Al-Baqara', 3: 'Âl ‘Imrân', 7: 'Al-A‘râf', 12: 'Yûsuf', 14: 'Ibrâhîm', 17: 'Al-Isrâ’',
   18: 'Al-Kahf', 20: 'Tâ-Hâ', 21: 'Al-Anbiyâ’', 23: 'Al-Mu’minûn', 25: 'Al-Furqân',
-  27: 'An-Naml', 28: 'Al-Qasas', 66: 'At-Tahrîm',
+  27: 'An-Naml', 28: 'Al-Qasas', 54: 'Al-Qamar', 66: 'At-Tahrîm',
 };
 
 const CATS = [
@@ -62,6 +62,18 @@ const INV = [
     story: 'Prévenu qu’on veut le tuer, Moussa quitte la ville seul, inquiet, en regardant autour de lui. Il part vers Madyan avec ces seuls mots.',
     v: [[28, 21, 6, 10]],
     fr: 'Seigneur, sauve-moi de ce peuple injuste !' },
+  { id: 'nouh', cat: 'epreuve', who: 'Nûh',
+    title: 'L’invocation de Nûh',
+    sit: 'Quand on se moque de toi, quand tu n’en peux plus',
+    story: 'Nûh ‘alayhi s-salâm a appelé son peuple pendant neuf cent cinquante ans (29:14). On l’a traité de fou et repoussé (54:9). Il remet tout à Allah avec ces trois mots, et le verset suivant commence par les portes du ciel qui s’ouvrent (54:11).',
+    v: [[54, 10, 3, 5]],
+    fr: 'Moi, je suis vaincu. Fais triompher (Ta cause).' },
+  { id: 'yaqub', cat: 'epreuve', who: 'Ya‘qûb',
+    title: 'Je ne me plains qu’à Allah',
+    sit: 'Quand la tristesse déborde',
+    story: 'On a pris à Ya‘qûb ‘alayhi s-salâm son fils Yûsuf. Il a tant pleuré qu’il en a perdu la vue (12:84). À ceux qui lui reprochent d’y penser encore, il répond par ces mots. Plus tard, il retrouve la vue, puis son fils (12:96-99).',
+    v: [[12, 86, 2, 7]],
+    fr: 'Je ne me plains qu’à Allah de mon déchirement et de mon chagrin.' },
 
   { id: 'moussa', cat: 'besoin', free: true, who: 'Moussa',
     title: 'L’invocation de Moussa',
@@ -170,6 +182,12 @@ const INV = [
     story: 'Les paroles des croyants le Jour de la Résurrection, quand leur lumière court devant eux et à leur droite.',
     v: [[66, 8, 35, 45]],
     fr: 'Seigneur, parfais-nous notre lumière et pardonne-nous. Car Tu es Omnipotent.' },
+  { id: 'asiya', cat: 'akhira', who: 'Âsiya, l’épouse de Pharaon',
+    title: 'Une maison au Paradis',
+    sit: 'Pour demander une maison auprès d’Allah',
+    story: 'Âsiya radiyallâhou ‘anhâ, l’épouse de Pharaon, vit dans un palais. Elle en demande une autre, et elle choisit d’abord le voisin : « auprès de Toi » vient avant « une maison ». Allah la donne en exemple aux croyants (66:11).',
+    v: [[66, 11, 10, 16]],
+    fr: 'Seigneur, construis-moi auprès de Toi une maison dans le Paradis.' },
   { id: 'yusuf', cat: 'akhira', who: 'Yûsuf',
     title: 'L’invocation de Yûsuf',
     sit: 'Pour une belle fin',
@@ -194,7 +212,7 @@ const INV = [
 /* La translittération quran.com omet parfois une lettre doublée ou une hamza. */
 const PH_FIX = {
   'd-dourou': 'd-dourrou', 'l-wahâb': 'l-wahhâb', 's-salati': 's-salâti',
-  'touâkhidhnâ': 'tou’âkhidhnâ', 'walilmouminîna': 'walilmou’minîna', 'chayin': 'chay’in',
+  'bathî': 'baththî', 'l-djanat': 'l-djanna', 'touâkhidhnâ': 'tou’âkhidhnâ', 'walilmouminîna': 'walilmou’minîna', 'chayin': 'chay’in',
 };
 
 /* ── Translittération quran.com → lecture francophone ── */

@@ -43,6 +43,23 @@ const HM_APPUI = HM_NATIVE || (function () {
   } catch (e) { return false; }
 })();
 const HM_API = HM_CAP ? 'https://heritage-musulman.com' : '';
+/* Fichiers que l'app relit sur le site (25/12/2026) : une invocation ajoutée ou
+   la vidéo du jour arrive ainsi dans l'app sans repasser par Apple. La copie
+   livrée avec l'app reste le filet : hors ligne, réseau lent (2,5 s) ou fichier
+   incomplet, c'est elle qui sert. Sur le site, simple lecture du fichier. */
+function hmDataJson(name, ok) {
+  const read = function (url, opt) {
+    return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (d) { if (!ok(d)) throw new Error(name + ' incomplet'); return d; });
+  };
+  if (!HM_API) return read('/' + name);
+  return new Promise(function (resolve, reject) {
+    let filet = false;
+    const local = function () { if (filet) return; filet = true; read('/' + name).then(resolve, reject); };
+    const t = setTimeout(local, 2500);
+    read(HM_API + '/' + name, { cache: 'no-cache' }).then(function (d) { clearTimeout(t); resolve(d); }, function () { clearTimeout(t); local(); });
+  });
+}
 if (HM_APPUI) { try { document.documentElement.classList.add('hm-app'); } catch (e) {} }
 if (HM_APPUI && !HM_NATIVE) {
   try {
@@ -1111,7 +1128,7 @@ const PRO_GATE_COPY = {
   'invocations': {
     icon: '🤲',
     title: 'Une invocation pour chaque moment',
-    body: function () { return <>Les 25 invocations du Coran, avec leur histoire, la récitation mot à mot et la phonétique pour les apprendre par cœur. Et chaque mot des sourates de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
+    body: function () { return <>Les {INV_N} invocations du Coran, avec leur histoire, la récitation mot à mot et la phonétique pour les apprendre par cœur. Et chaque mot des sourates de ta prière.<br /><strong style={{ color: '#c8a727' }}>7 jours gratuits</strong>, 0 € aujourd'hui.</>; },
   },
   'weekly': {
     icon: '✦',
@@ -7249,7 +7266,7 @@ function AppTermsPage({ navigate }) {
       <p style={LS.p}>Ayoub Rachidi, entrepreneur individuel, SIREN 104&nbsp;818&nbsp;786. Contact : <strong>contact.heritagemusulman@gmail.com</strong>.</p>
 
       <h2 style={LS.h2}>2. Ce que donne Héritage Pro</h2>
-      <p style={LS.p}>Toutes les sourates de « Comprendre le Coran », les 25 invocations du Coran, tous les quiz et les Blind Tests, sans limite.</p>
+      <p style={LS.p}>Toutes les sourates de « Comprendre le Coran », les {INV_N} invocations du Coran, tous les quiz et les Blind Tests, sans limite.</p>
 
       <h2 style={LS.h2}>3. Prix, essai et renouvellement</h2>
       <ul style={LS.ul}>
@@ -7306,7 +7323,7 @@ function CGVPage({ navigate }) {
       </ul>
 
       <h2 style={LS.h2}>2. Produit et prix</h2>
-      <p style={LS.p}>L'abonnement <strong>Héritage Pro</strong> donne accès à l'intégralité de la plateforme : toutes les sourates de « Comprendre le Coran », les 25 invocations du Coran, tous les niveaux de quiz, le Blind Test sans limite et le Studio Vidéo.</p>
+      <p style={LS.p}>L'abonnement <strong>Héritage Pro</strong> donne accès à l'intégralité de la plateforme : toutes les sourates de « Comprendre le Coran », les {INV_N} invocations du Coran, tous les niveaux de quiz, le Blind Test sans limite et le Studio Vidéo.</p>
       <ul style={LS.ul}>
         <li style={LS.li}><strong>Prix :</strong> 29,99 € TTC / an (soit 2,50 €/mois) ou 7,90 € TTC / mois. Tarif annuel réduit à 14,99 € TTC / an pour les visiteurs de Côte d'Ivoire, du Sénégal, du Mali, de Guinée, du Burkina Faso, du Cameroun, du Bénin, du Togo et du Niger.</li>
         <li style={LS.li}><strong>Essai gratuit :</strong> 7 jours, sur la formule annuelle payée par carte, une seule fois par personne. La carte est enregistrée et rien n'est prélevé pendant l'essai. Un email vous prévient avant la fin. Sans résiliation d'ici là, l'abonnement annuel commence et son prix est prélevé.</li>
@@ -10071,17 +10088,17 @@ const APP_F = 'Plus Jakarta Sans,sans-serif';
    - Seulement des invocations du Coran : arabe, translittération mot à mot
      et minutage audio viennent de quran.com (scripts/build-invocations.mjs).
      Aucun arabe écrit à la main.
-   - Les 3 des vidéos sont libres, sans compte. Les 22 autres = Pro : on
+   - Yûnus, Moussa et Ayyoub sont libres, sans compte. Les autres = Pro : on
      montre la situation et l'histoire, le texte reste flouté.
    - « Je la connais » demande un compte (progression enregistrée). */
-const INV_DATA_URL = '/invocations.json';
+const INV_N = 28; // nombre d'invocations dans invocations.json (25 jusqu'au 24/12/2026)
 const INV_KEY = 'hm_inv_v1';
 let invDataCache = null;
 let invDataPromise = null;
 function invLoadData() {
   if (invDataCache) return Promise.resolve(invDataCache);
   if (!invDataPromise) {
-    invDataPromise = fetch(INV_DATA_URL).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    invDataPromise = hmDataJson('invocations.json', function (d) { return !!(d && d.cats && d.items && d.items.length >= 25); })
       .then(function (d) { invDataCache = d; return d; })
       .catch(function (e) { invDataPromise = null; throw e; });
   }
@@ -10097,7 +10114,81 @@ function invSave(st, user) {
       .catch(function (e) { console.warn('[invocations] sauvegarde refusée:', e && e.code); });
   }
 }
+/* Guillemets et ponctuation double ne passent jamais seuls à la ligne. */
+function hmTypo(s) { return String(s || '').replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1'); }
 function invLearnedCount() { return Object.keys(invLoad().learned).length; }
+
+/* ═══ « Vu en vidéo » (25/12/2026) ═══
+   Les vidéos amènent les gens, mais rien dans l'app ne parlait de la vidéo qu'on
+   venait de voir : il fallait chercher son invocation. `video.json` donne les
+   vidéos en ligne (date de sortie, invocation ou sourate) ; pendant trois jours,
+   l'accueil et le tout premier écran y mènent droit. Ceux qui ouvrent une
+   invocation prennent l'essai trois fois plus que les autres (11,9 % contre
+   3,7 %, 10-23/12). `offert: true` ouvre l'invocation sans Pro pendant sa
+   diffusion ; sans cette ligne, elle suit la règle habituelle. */
+const HM_VIDEO_JOURS = 3;
+let hmVidCache = null;
+let hmVidPromise = null;
+function hmVideosLoad() {
+  if (!hmVidPromise) {
+    hmVidPromise = hmDataJson('video.json', function (d) { return !!(d && Array.isArray(d.videos)); })
+      .then(function (d) { hmVidCache = d.videos; return d.videos; })
+      .catch(function () { hmVidPromise = null; return []; });
+  }
+  return hmVidPromise;
+}
+function hmVideosNow() {
+  const now = Date.now();
+  return (hmVidCache || []).filter(function (v) {
+    const t = Date.parse(v.du);
+    return t <= now && now < t + HM_VIDEO_JOURS * 86400000;
+  }).sort(function (a, b) { return Date.parse(b.du) - Date.parse(a.du); });
+}
+function hmVideoOfferte(id) {
+  return hmVideosNow().some(function (v) { return v.offert === true && v.type === 'invocation' && v.id === id; });
+}
+/* Vidéos du moment, prêtes à afficher : titre, phrase, page à ouvrir. */
+function useVideos(max) {
+  const [, setN] = React.useState(0);
+  React.useEffect(function () {
+    let on = true;
+    hmVideosLoad().then(function () {
+      const now = hmVideosNow();
+      return Promise.all([
+        now.some(function (v) { return v.type === 'invocation'; }) ? invLoadData().catch(function () {}) : null,
+        now.some(function (v) { return v.type === 'sourate'; }) ? cmpLoadData().catch(function () {}) : null,
+      ]);
+    }).then(function () { if (on) setN(function (n) { return n + 1; }); });
+    return function () { on = false; };
+  }, []);
+  return hmVideosNow().map(function (v) {
+    if (v.type === 'invocation') {
+      const it = invDataCache && invDataCache.items.find(function (x) { return x.id === v.id; });
+      return it ? { id: v.id, t: it.title, s: it.sit, page: 'invocations/' + it.id, pro: !it.free && !hmVideoOfferte(it.id) } : null;
+    }
+    const s = cmpDataCache && cmpDataCache.surahs.find(function (x) { return x.id === v.id; });
+    return s ? { id: v.id, t: s.name, s: s.free ? 'La sourate de la vidéo, mot à mot' : 'La sourate de la vidéo, 1er verset offert', page: 'comprendre/' + s.id, pro: false } : null;
+  }).filter(Boolean).slice(0, max);
+}
+function AppVideo({ isPro, onOpen }) {
+  const list = useVideos(2);
+  const seen = list.length > 0;
+  React.useEffect(function () { if (seen) hmFunnel('video', 'vue'); }, [seen]);
+  if (!seen) return null;
+  return (
+    <section className="ah-card ah-vid">
+      <div className="ah-h"><span className="ah-h-t">Vu en vidéo</span><span className="ah-h-k">Retrouve-la ici</span></div>
+      {list.map(function (v) {
+        return (
+          <button key={v.id} className="ah-prg-n" onClick={function () { hmFunnel('video', 'clic-' + v.id); onOpen(v.page); }}>
+            <span className="ah-row-x"><b translate="no">{v.t}{v.pro && !isPro && <em className="ah-vid-pro">Pro</em>}</b><i>{v.s}</i></span>
+            <span className="ah-q-go">Voir ›</span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
 
 /* Lecture d'une invocation : seuls les mots de l'invocation, pris dans le
    verset récité par Alafasy (début et fin au mot près). `onWord` reçoit
@@ -10177,7 +10268,8 @@ function InvocationsPage({ navigate, invId }) {
   const [gate, setGate] = React.useState(false);
   React.useEffect(function () {
     let off = false;
-    invLoadData().then(function (d) { if (!off) setData(d); }).catch(function () { if (!off) setErr(true); });
+    // Les vidéos d'abord : elles disent si l'invocation est offerte en ce moment.
+    hmVideosLoad().then(invLoadData).then(function (d) { if (!off) setData(Object.assign({}, d)); }).catch(function () { if (!off) setErr(true); });
     return function () { off = true; };
   }, []);
   React.useEffect(function () { hmFunnel('vue', invId ? 'inv-' + invId : 'invocations'); }, [invId]);
@@ -10254,7 +10346,7 @@ function InvocationsPage({ navigate, invId }) {
   const items = data.items;
   const item = invId ? items.find(function (x) { return x.id === invId; }) : null;
   if (item) {
-    const locked = !item.free && !isPro;
+    const locked = !item.free && !isPro && !hmVideoOfferte(item.id);
     const idx = items.indexOf(item);
     const nextItem = items.slice(idx + 1).concat(items.slice(0, idx)).find(function (x) { return x.free || isPro; }) || null;
     return shell(
@@ -10280,7 +10372,7 @@ function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
   const free = items.filter(function (x) { return x.free; });
   const nLearned = items.filter(function (x) { return st.learned[x.id]; }).length;
   function card(it, big) {
-    const locked = !it.free && !isPro;
+    const locked = !it.free && !isPro && !hmVideoOfferte(it.id);
     const done = !!st.learned[it.id];
     return (
       <button key={it.id} onClick={function () { onOpen(it); }}
@@ -10366,7 +10458,7 @@ function InvDetail({ item, locked, learned, guest, onLearned, onPro, onBack, onN
 
       <p style={{ fontSize: 12.5, fontWeight: 800, color: GOLD, margin: '0 0 6px' }}>{item.sit}</p>
       <h1 style={{ fontFamily: 'Cinzel,serif', fontWeight: 700, fontSize: 'clamp(24px,5.5vw,34px)', color: '#f0ede6', lineHeight: 1.2, margin: '0 0 14px' }} translate="no">{item.title}</h1>
-      <p style={{ fontSize: 14.5, color: 'rgba(240,237,230,0.68)', lineHeight: 1.7, margin: '0 0 20px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', borderLeft: '3px solid rgba(230,200,74,0.5)' }}>{item.story}</p>
+      <p style={{ fontSize: 14.5, color: 'rgba(240,237,230,0.68)', lineHeight: 1.7, margin: '0 0 20px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', borderLeft: '3px solid rgba(230,200,74,0.5)' }}>{hmTypo(item.story)}</p>
 
       <div style={{ position: 'relative', borderRadius: 20, border: '1px solid rgba(230,200,74,0.3)', background: 'linear-gradient(160deg,rgba(230,200,74,0.08),rgba(255,255,255,0.02))', padding: '22px 18px 18px', marginBottom: 14 }}>
         <div style={blur || undefined}>
@@ -10380,14 +10472,14 @@ function InvDetail({ item, locked, learned, guest, onLearned, onPro, onBack, onN
               return <React.Fragment key={i}><span onClick={function () { reveal(i); }} style={wordStyle(i, { color: 'rgba(240,237,230,0.85)' })}>{w.ph}</span>{' '}</React.Fragment>;
             })}
           </p>
-          <p style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: 18, lineHeight: 1.5, color: '#f0ede6', textAlign: 'center', margin: '0 0 6px' }}>« {item.fr} »</p>
+          <p style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: 18, lineHeight: 1.5, color: '#f0ede6', textAlign: 'center', margin: '0 0 6px' }}>{hmTypo('« ' + item.fr + ' »')}</p>
         </div>
         <p style={{ fontSize: 11.5, color: 'rgba(240,237,230,0.45)', textAlign: 'center', margin: 0 }} translate="no">{item.ref}{item.who ? ' · ' + item.who : ''}</p>
 
         {locked && (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', background: 'rgba(5,15,9,0.35)', borderRadius: 20 }}>
             <p style={{ fontSize: 15, fontWeight: 800, color: '#f0ede6', margin: '0 0 12px', lineHeight: 1.45 }}>Cette invocation fait partie de Pro</p>
-            <button onClick={onPro} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '13px 22px', borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(168,128,26,0.35)' }}>Débloquer les 25 invocations</button>
+            <button onClick={onPro} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '13px 22px', borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(168,128,26,0.35)' }}>Débloquer les {INV_N} invocations</button>
             <p style={{ fontSize: 12.5, fontWeight: 700, color: GOLD, margin: '10px 0 0' }}>{hmOfferLine()}</p>
           </div>
         )}
@@ -11065,7 +11157,7 @@ function AppProfile({ navigate }) {
         <button className="app-pro" onClick={function () { hmFunnelLast = 'profil'; openQuickCheckout(); }}>
           <div>
             <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: '#e6c84a' }}>HÉRITAGE PRO</div>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f0ede6', marginTop: 3 }}>Toutes les sourates et les 25 invocations</div>
+            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#f0ede6', marginTop: 3 }}>Toutes les sourates et les {INV_N} invocations</div>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: '#e6c84a', marginTop: 2 }}>{hmOfferLine()}</div>
           </div>
           <span aria-hidden="true" style={{ color: '#e6c84a', fontSize: 20 }}>→</span>
@@ -11296,6 +11388,7 @@ button.hp-i { cursor:pointer; }
 .ah-prg-n + .ah-prg-n { margin-top:8px; }
 .ah-prg-n small { display:block; font:800 10.5px 'Plus Jakarta Sans',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#e6c84a; }
 .ah-prg-n b { display:block; font:800 16px/1.3 'Plus Jakarta Sans',sans-serif; color:#f0ede6; margin-top:2px; }
+.ah-vid-pro { display:inline-block; margin-left:7px; padding:2px 7px; border-radius:999px; font:800 10.5px 'Plus Jakarta Sans',sans-serif; color:#fff; background:linear-gradient(135deg,#a8801a,#6d4f08); vertical-align:2px; }
 .ah-prg-n i { display:block; font:600 12px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.55); }
 
 .bl { display:flex; gap:12px; padding:15px 15px 14px; border-radius:20px; background:linear-gradient(160deg,rgba(255,150,70,0.2),rgba(255,150,70,0.06)); border:1px solid rgba(255,165,90,0.55); font-family:'Plus Jakarta Sans',sans-serif; }
@@ -11320,6 +11413,11 @@ button.hp-i { cursor:pointer; }
 .ob-verse span { display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 12px; border-radius:16px; background:rgba(230,200,74,0.08); border:1px solid rgba(230,200,74,0.3); animation:ahUp .7s cubic-bezier(.2,.8,.2,1) both; }
 .ob-verse b { font:400 27px/1.5 Amiri,Georgia,serif; color:#f7eecb; direction:rtl; }
 .ob-verse i { font:700 12.5px/1.25 'Plus Jakarta Sans',sans-serif; color:#e6c84a; }
+.ob-video { display:flex; align-items:center; gap:12px; width:100%; margin-top:10px; padding:11px 16px; border-radius:16px; cursor:pointer; text-align:left; font-family:inherit; color:#f0ede6; background:rgba(230,200,74,0.08); border:1px solid rgba(230,200,74,0.32); }
+.ob-video span { flex:1; min-width:0; }
+.ob-video small { display:block; font:600 12px/1.35 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.6); }
+.ob-video b { display:block; font:800 15.5px/1.3 'Plus Jakarta Sans',sans-serif; }
+.ob-video i { font:800 20px/1 'Plus Jakarta Sans',sans-serif; color:#e6c84a; }
 .ob-steps { display:flex; gap:6px; margin-bottom:30px; }
 .ob-steps i { flex:1; height:5px; border-radius:3px; background:rgba(255,255,255,0.12); }
 .ob-steps i.on { background:#e6c84a; }
@@ -11570,7 +11668,8 @@ const HM_INV_PATH = ['yunus', 'moussa', 'ayyoub', 'sharh', 'hasbuna', 'hasana'];
    un bouton. Puis trois questions, puis le programme de la personne, puis la
    leçon. Avant, les réponses ne servaient à rien de visible, et l'offre arrivait
    sans lien avec elles. `hello` = afficher l'écran d'accueil (app, sans compte). */
-function AppOnboard({ onDone, hello, onLogin }) {
+function AppOnboard({ onDone, hello, onLogin, onVideo }) {
+  const video = useVideos(1)[0];
   const [step, setStep] = React.useState(hello ? -1 : 0);
   const [ans, setAns] = React.useState({});
   const [data, setData] = React.useState(cmpDataCache);
@@ -11628,6 +11727,11 @@ function AppOnboard({ onDone, hello, onLogin }) {
           </div>
         </div>
         <button className="ah-cta" onClick={function () { tap(); hmFunnel('onb', 'commencer'); setStep(0); }}>Commencer</button>
+        {video && onVideo && (
+          <button className="ob-video" onClick={function () { tap(); hmFunnel('onb', 'video-' + video.id); onVideo(video.page); }}>
+            <span><small>Tu viens de la vidéo ?</small><b translate="no">{video.t}</b></span><i aria-hidden="true">›</i>
+          </button>
+        )}
         <button className="ah-link" onClick={onLogin}>J’ai déjà un compte</button>
         <p className="ah-proof" style={{ margin: '6px 0 0' }}><b>{MEMBERS_COUNT} membres</b> apprennent déjà avec Héritage</p>
       </div></ModalPortal>
@@ -11857,7 +11961,7 @@ function AppHome({ navigate }) {
 
   /* Site : l'invité peut écouter et lire librement, on l'emmène donc droit à
      Al-Fâtiha. App : l'invité passe par l'essai (AppGate). */
-  if (onboard) return <AppOnboard hello={onboard === 'accueil'} onLogin={function () { openAuth('login'); }} onDone={function (a) {
+  if (onboard) return <AppOnboard hello={onboard === 'accueil'} onLogin={function () { openAuth('login'); }} onVideo={function (p) { setOnboard(false); navigate(hmRoute(p)); }} onDone={function (a) {
     setOnboard(false);
     if (a.goal === 'invocations') { navigate('invocations/' + HM_INV_PATH[0]); return; }
     if (!guest || !HM_NATIVE) hmWantOpen = { surah: 1 };
@@ -11914,6 +12018,7 @@ function AppHome({ navigate }) {
         </div>
       )}
       {guest && <p className="ah-proof"><b>{MEMBERS_COUNT} membres</b> apprennent déjà avec Héritage</p>}
+      <AppVideo isPro={isPro} onOpen={function (p) { play(hmRoute(p)); }} />
       {!HM_NATIVE && (guest || st.plays > 0) && <AppInstall />}
       {!guest && !first && <AppProgram data={data} st={st} isPro={isPro} onOpen={openSurah} onInv={function (x) { play('invocations/' + x.id); }} />}
 
@@ -12025,7 +12130,7 @@ function AppHome({ navigate }) {
           <AppStar />
           <div className="ah-pro-eye">✦ HÉRITAGE PRO</div>
           <div className="ah-pro-t">Comprends tout le <span>Juz ‘Amma</span></div>
-          <div className="ah-pro-s">Les {nSurahs} sourates mot à mot, les 25 invocations, et les jeux sans limite.</div>
+          <div className="ah-pro-s">Les {nSurahs} sourates mot à mot, les {INV_N} invocations, et les jeux sans limite.</div>
           <div className="ah-scale" aria-hidden="true">
             <span className="ah-scale-free" style={{ width: pctOf(freeCeil) + '%' }} />
             <span className="ah-scale-me" style={{ width: (scaleOn && quranPct > 0 ? Math.max(2, pctOf(quranPct)) : 0) + '%' }} />
@@ -12241,13 +12346,13 @@ function pwCopy(src, from) {
     }
   }
   if (src === 'auto-invocation') {
-    const left = invDataCache ? invDataCache.items.length - invLearnedCount() : 22;
+    const left = invDataCache ? invDataCache.items.length - invLearnedCount() : INV_N - 3;
     return { inv: true, t: 'Une invocation de plus,', g: 'par cœur', s: 'Il t’en reste ' + left + ' à découvrir, une pour chaque moment de ta vie.' };
   }
   if (src === 'gate-invocations' || /^inv/.test(src)) {
     const id = /^inv-(.+)$/.exec(from || '');
     const it = id && invDataCache ? invDataCache.items.find(function (x) { return x.id === id[1]; }) : null;
-    return { inv: true, t: it ? 'Apprends par cœur' : 'Une invocation', g: it ? '« ' + it.title + ' »' : 'pour chaque moment', s: 'Les 25 invocations du Coran : récitation mot à mot, phonétique et sens.' };
+    return { inv: true, t: it ? 'Apprends par cœur' : 'Une invocation', g: it ? '« ' + it.title + ' »' : 'pour chaque moment', s: 'Les ' + INV_N + ' invocations du Coran : récitation mot à mot, phonétique et sens.' };
   }
   if (src === 'gate-taste-blindtest') return { t: 'Et si tu comprenais', g: 'ce que tu écoutes ?', s: 'Tes manches offertes sont jouées. Continue sans limite, et comprends chaque mot des sourates de ta prière.' };
   if (src === 'gate-taste-quiz') return { t: 'Continue,', g: 'sans limite', s: 'Tes questions offertes sont jouées. 740 questions t’attendent, et chaque mot des sourates de ta prière.' };
@@ -12257,7 +12362,7 @@ function pwCopy(src, from) {
     if (fat && k > 1 && n <= 12) return { t: 'Tu viens d’apprendre', g: k + ' mots de ta prière', s: 'Tu les récites dans chaque salât. Continue avec les 5 autres sourates que tu récites chaque jour.' };
     return { t: 'Tu comprends déjà', g: n + ' mot' + (n > 1 ? 's' : '') + ' du Coran', s: 'Avec tout le Juz ‘Amma, tu reconnaîtras un mot du Coran sur deux.' };
   }
-  if (goal === 'invocations') return { inv: true, t: 'Une invocation', g: 'pour chaque moment', s: 'Les 25 invocations du Coran, à apprendre par cœur. Et chaque mot des sourates de ta prière.' };
+  if (goal === 'invocations') return { inv: true, t: 'Une invocation', g: 'pour chaque moment', s: 'Les ' + INV_N + ' invocations du Coran, à apprendre par cœur. Et chaque mot des sourates de ta prière.' };
   if (goal === 'coran') return { t: 'Comprends tout', g: 'le Juz ‘Amma', s: '37 sourates, plus Al-Fâtiha, mot à mot. On commence par celles de ta prière.' };
   if (goal === 'arabe') return { t: 'Apprends les mots', g: 'les plus fréquents du Coran', s: 'Ils reviennent partout. Tu les reconnaîtras à chaque lecture.' };
   if (goal === 'enfants') return { t: 'Comprends-les,', g: 'pour mieux transmettre', s: 'Les sourates que tes enfants apprennent en premier, mot à mot.' };
@@ -12423,7 +12528,7 @@ function AppPaywall({ src: srcNow, from: fromNow, initialPlan, auto, onClose, on
         <div className="pw-scroll" ref={scrollRef}><div className="pw-in" style={{ paddingTop: 34 }}>
           <div className="pw-moon" aria-hidden="true">🌙</div>
           <h2 className="pw-t">Tout est ouvert.<br /><span>Qu’Allah te facilite.</span></h2>
-          <p className="pw-s">{trialOn ? (invTodo.length ? 'Tes 7 jours commencent. Une invocation par jour, apprise par cœur.' : 'Tes 7 jours commencent. Une sourate de ta prière par jour, et tu comprends ce que tu récites.') : 'Toutes les sourates, les 25 invocations, les quiz et les blind tests, sans limite.'}</p>
+          <p className="pw-s">{trialOn ? (invTodo.length ? 'Tes 7 jours commencent. Une invocation par jour, apprise par cœur.' : 'Tes 7 jours commencent. Une sourate de ta prière par jour, et tu comprends ce que tu récites.') : 'Toutes les sourates, les ' + INV_N + ' invocations, les quiz et les blind tests, sans limite.'}</p>
           {todo.length > 0 && (
             <div className="pw-box">
               <div className="pw-box-t">Ton programme</div>
@@ -12506,7 +12611,7 @@ function AppPaywall({ src: srcNow, from: fromNow, initialPlan, auto, onClose, on
           {[
             ['🤲', 'Tu sais ce que tu dis dans ta prière', 'Chaque mot de tes sourates, écouté et compris.'],
             ['📖', 'Tu reconnais un mot du Coran sur deux', mx ? (me > 0 ? 'De ' + cmpFmt(me) + ' % aujourd’hui à ' : 'Jusqu’à ') + cmpFmt(mx) + ' % avec Al-Fâtiha et tout le Juz ‘Amma.' : 'Al-Fâtiha et tout le Juz ‘Amma, mot à mot.'],
-            ['🌙', 'Tu as une invocation pour chaque moment', '25 invocations du Coran, à apprendre par cœur.', 'inv'],
+            ['🌙', 'Tu as une invocation pour chaque moment', INV_N + ' invocations du Coran, à apprendre par cœur.', 'inv'],
             ['✦', 'Tu joues sans limite', '740 questions de quiz, 114 sourates au Blind Test.', 'jeu'],
           ].sort(function (a, b) {
             // Ce que la personne est venue chercher passe en premier.
