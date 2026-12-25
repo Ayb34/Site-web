@@ -445,8 +445,8 @@ function emailRappel(prenom, serie) {
   const lignes = [
     salut,
     serie > 0
-      ? `Hier, c’était ton ${serie === 1 ? '1er' : serie + 'e'} jour d’affilée. Ton verset du jour est prêt : deux minutes pour garder ta série.`
-      : 'Ton verset du jour est prêt : deux minutes pour l’écouter mot à mot et retenir ses mots.',
+      ? `Hier, c’était ton ${serie === 1 ? '1er' : serie + 'e'} jour d’affilée. Ton verset du jour est prêt : joue-le pour garder ta série.`
+      : 'Ton verset du jour est prêt : écoute-le mot à mot et retiens ses mots.',
     urlSite,
     'Le Prophète ﷺ a dit : « L’œuvre la plus aimée d’Allah est la plus régulière, même si elle est peu abondante. » (Bukhari 6464, Muslim 783)',
     'Bārakallāhu fīk,\nAyoub\nHéritage Musulman',
@@ -608,7 +608,7 @@ function emailSequence(etape, prenom, mots, urlStop) {
     lignes = [
       salut,
       'Merci d’avoir créé ton compte sur Héritage Musulman.',
-      'Chaque jour, un nouveau verset t’attend dans « Comprendre le Coran » : tu l’écoutes, tu le lis mot à mot, et tu retiens ses mots. Deux minutes suffisent.',
+      'Chaque jour, un nouveau verset t’attend dans « Comprendre le Coran » : tu l’écoutes, tu le lis mot à mot, et tu retiens ses mots.',
       url,
       `Pour ne pas oublier, tu peux recevoir ton verset chaque matin par e-mail (un clic, et un clic pour l’arrêter) : ${urlRappel}`,
       'Le Prophète a dit : « L’œuvre la plus aimée d’Allah est la plus régulière, même si elle est peu abondante. » (Bukhari 6464, Muslim 783)',
