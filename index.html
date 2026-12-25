@@ -48,21 +48,20 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 <!-- ── Resource hints ── -->
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link rel="preconnect" href="https://www.gstatic.com"/>
-<link rel="preconnect" href="https://unpkg.com" crossorigin/>
 <link rel="dns-prefetch" href="https://firestore.googleapis.com"/>
 <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com"/>
 
-<!-- ── Fonts (DM Serif Display supprimé — 0 usage) ── -->
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Cinzel:wght@400;600;700&family=Fraunces:ital,opsz,wght@1,144,200;1,144,300&family=Amiri:wght@400;700&display=swap" rel="stylesheet"/>
+<!-- ── Fonts : sans bloquer l'affichage (media=print puis all) ── -->
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Cinzel:wght@400;600;700&family=Fraunces:ital,opsz,wght@1,144,200;1,144,300&family=Amiri:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
+<noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Cinzel:wght@400;600;700&family=Fraunces:ital,opsz,wght@1,144,200;1,144,300&family=Amiri:wght@400;700&display=swap" rel="stylesheet"/></noscript>
 
 <!-- ── Preload critiques ── -->
-<link rel="preload" as="script" href="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"/>
-<link rel="preload" as="script" href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"/>
+<link rel="preload" as="script" href="/vendor/react-18.3.1.js"/>
+<link rel="preload" as="script" href="/vendor/react-dom-18.3.1.js"/>
 <link rel="preload" as="script" href="/app.js?v=55"/>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"/>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"/>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"/>
+<link rel="preload" as="script" href="/vendor/firebase-app-10.12.2.js"/>
+<link rel="preload" as="script" href="/vendor/firebase-auth-10.12.2.js"/>
+<link rel="preload" as="script" href="/vendor/firebase-firestore-10.12.2.js"/>
 <!-- ── Scripts : TOUS différés, dans l'ordre d'exécution voulu ──
      Ils étaient bloquants, et placés AVANT les ~1 100 lignes de CSS : le
      navigateur ne pouvait rien peindre — pas même l'écran de chargement —
@@ -75,12 +74,17 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
      Retirés du chargement initial, et chargés à la demande depuis app.js :
      Stripe (256 Ko, utile à moins de 1 % des visiteurs) et mp4-muxer
-     (Studio). -->
-<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous" defer></script>
-<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous" defer></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+     (Studio).
+
+     React et Firebase sont dans /vendor (copies exactes des fichiers officiels,
+     25/12/2026). Avant, le site ET l'app iPhone les demandaient à unpkg.com et
+     gstatic.com : si unpkg tombait, plus rien ne s'ouvrait, et l'app attendait
+     200 Ko de réseau à son premier lancement. -->
+<script src="/vendor/react-18.3.1.js" defer></script>
+<script src="/vendor/react-dom-18.3.1.js" defer></script>
+<script src="/vendor/firebase-app-10.12.2.js" defer></script>
+<script src="/vendor/firebase-auth-10.12.2.js" defer></script>
+<script src="/vendor/firebase-firestore-10.12.2.js" defer></script>
 <script src="/app.js?v=55" defer></script>
 <!-- ── Pixel publicitaire (Meta) ──
      Chargé UNIQUEMENT après consentement explicite : en France, déposer un
@@ -263,6 +267,14 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
     border-top-color: #c8a727;
     animation: spin 0.8s linear infinite;
   }
+  /* Connexion lente (3G : 8 s d'attente) : une phrase, seulement si ça dure. */
+  #app-loading-text {
+    position: absolute; left: 24px; right: 24px; bottom: 15vh; margin: 0; text-align: center;
+    font: 700 19px/1.4 Georgia, serif; color: #f0ede6;
+    opacity: 0; animation: app-loading-text 0.6s ease 1.4s forwards;
+  }
+  #app-loading-text span { display: block; margin-top: 6px; font: 400 14px/1.4 system-ui, sans-serif; color: rgba(240,237,230,0.62); }
+  @keyframes app-loading-text { to { opacity: 1; } }
 
   /* ── Reduced motion: désactive toutes les animations ── */
   @media (prefers-reduced-motion: reduce) {
@@ -1478,8 +1490,9 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 <body>
 
 <div id="app-loading">
-  <img id="app-loading-crescent" src="uploads/logo-560.webp" alt=""/>
+  <img id="app-loading-crescent" src="uploads/logo-560.webp" alt="" fetchpriority="high"/>
   <div id="app-loading-inner"></div>
+  <p id="app-loading-text">Comprends ce que tu récites<span>Ouverture en cours…</span></p>
 </div>
 <div id="root"></div>
 
