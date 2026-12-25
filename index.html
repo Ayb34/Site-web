@@ -11,6 +11,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"/>
 <link rel="shortcut icon" href="/favicon.ico"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+<!-- ── Installable sur Android (icône + plein écran, sans service worker) ; bandeau App Store sur iPhone ── -->
+<link rel="manifest" href="/manifest.webmanifest"/>
+<meta name="theme-color" content="#0b1a14"/>
+<meta name="apple-itunes-app" content="app-id=6838236820"/>
+<script>
+/* Chrome propose l'installation quand il veut : on garde sa proposition pour
+   notre bouton « Installer » (AppInstall dans app.jsx). */
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.hmInstallEvt = e; window.dispatchEvent(new Event('hm-install')); });
+</script>
 <!-- Nom du site et logo pour Google (sinon il affiche le domaine nu). -->
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Héritage Musulman","alternateName":"heritage-musulman.com","url":"https://heritage-musulman.com/"},{"@type":"Organization","name":"Héritage Musulman","url":"https://heritage-musulman.com/","logo":"https://heritage-musulman.com/favicon-512.png"}]}</script>
 
@@ -50,7 +59,7 @@
 <!-- ── Preload critiques ── -->
 <link rel="preload" as="script" href="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"/>
 <link rel="preload" as="script" href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"/>
-<link rel="preload" as="script" href="/app.js?v=54"/>
+<link rel="preload" as="script" href="/app.js?v=55"/>
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"/>
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"/>
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"/>
@@ -72,7 +81,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="/app.js?v=54" defer></script>
+<script src="/app.js?v=55" defer></script>
 <!-- ── Pixel publicitaire (Meta) ──
      Chargé UNIQUEMENT après consentement explicite : en France, déposer un
      cookie publicitaire avant l'accord de l'utilisateur est une infraction
@@ -1665,7 +1674,7 @@
 </style>
 
 <script>
-/* PWA retiré — désinscrit tout service worker déjà installé chez les visiteurs récents + purge ses caches */
+/* Aucun service worker (voulu, même si le site est installable) — désinscrit celui de juin 2026 + purge ses caches */
 (function(){
   if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
     navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});

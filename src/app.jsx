@@ -10777,6 +10777,81 @@ function WebRappelCard({ on, onToggle, home }) {
     </section>
   );
 }
+/* ═══ Avoir Héritage sur son téléphone, côté site (25/12/2026) ═══
+   Deux spectateurs sur trois sont sur Android : beaucoup cherchent l'app sur le
+   Play Store, ne la trouvent pas, et repartent. Le site s'installe comme une
+   app (manifest.webmanifest : icône, plein écran). Sur iPhone, on envoie vers
+   l'App Store, où l'essai se prend bien mieux que sur le site.
+   Dans le navigateur de TikTok, d'Instagram ou de Facebook, l'installation est
+   impossible (et la connexion Google bloquée) : on ouvre Chrome. */
+const HM_ANDROID = (function () { try { return !HM_NATIVE && /Android/i.test(navigator.userAgent); } catch (e) { return false; } })();
+const HM_IPHONE = (function () { try { return !HM_NATIVE && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)); } catch (e) { return false; } })();
+const HM_INSTALLED = (function () { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+const HM_INST_KEY = 'hm_installe_v1';
+function hmChromeUrl() {
+  let src = 'inapp';
+  try { const a = JSON.parse(localStorage.getItem('hm_attribution') || 'null'); if (a && a.utm_source) src = String(a.utm_source); } catch (e) {}
+  const q = 'utm_source=' + encodeURIComponent(src) + '&utm_medium=inapp&utm_campaign=installe';
+  return 'intent://heritage-musulman.com/?' + q + '#Intent;scheme=https;package=com.android.chrome;end';
+}
+function AppInstall() {
+  const [evt, setEvt] = React.useState(window.hmInstallEvt || null);
+  const [how, setHow] = React.useState('');
+  const [hidden, setHidden] = React.useState(function () { const s = hmRead(HM_INST_KEY, null); return !!(s && s.until > Date.now()); });
+  React.useEffect(function () {
+    function on() { setEvt(window.hmInstallEvt || null); }
+    function done() { hmFunnel('installe', 'ok'); setHidden(true); }
+    window.addEventListener('hm-install', on);
+    window.addEventListener('appinstalled', done);
+    return function () { window.removeEventListener('hm-install', on); window.removeEventListener('appinstalled', done); };
+  }, []);
+  const show = !HM_NATIVE && !HM_INSTALLED && !hidden && (HM_ANDROID || HM_IPHONE);
+  React.useEffect(function () { if (show) hmFunnel('installe', HM_IPHONE ? 'vue_ios' : 'vue'); }, [show]);
+  if (!show) return null;
+  const inApp = hmInAppBrowser();
+  function later(e) {
+    e.stopPropagation();
+    try { localStorage.setItem(HM_INST_KEY, JSON.stringify({ until: Date.now() + 7 * 864e5 })); } catch (x) {}
+    setHidden(true);
+  }
+  function go() {
+    hmFunnel('installe', HM_IPHONE ? 'clic_ios' : inApp ? 'clic_chrome' : 'clic');
+    if (HM_IPHONE) return;
+    if (inApp) {
+      /* Chrome s'ouvre dans la plupart des applis ; si la page est toujours là
+         une seconde plus tard, on explique le geste. */
+      setTimeout(function () { if (!document.hidden) setHow('Touche ⋮ (ou …) en haut à droite, puis « Ouvrir dans le navigateur ». Ensuite, reviens sur ce bouton.'); }, 1200);
+      location.href = hmChromeUrl();
+      return;
+    }
+    if (!evt) { setHow('Touche le menu ⋮ de ton navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».'); return; }
+    evt.prompt();
+    evt.userChoice.then(function (r) {
+      window.hmInstallEvt = null; setEvt(null);
+      if (r && r.outcome === 'accepted') setHidden(true); else hmFunnel('installe', 'refus');
+    }).catch(function () {});
+  }
+  const btn = HM_IPHONE
+    ? <a className="ah-act-go" style={{ textDecoration: 'none' }} href="https://apps.apple.com/app/apple-store/id6838236820?pt=129852937&ct=site&mt=8" onClick={go}>Ouvrir</a>
+    : <button className="ah-act-go" style={{ border: 0, cursor: 'pointer' }} onClick={go}>{inApp ? 'Ouvrir' : 'Installer'}</button>;
+  return (
+    <section className="ah-card ah-inst">
+      <div className="ah-row">
+        <img src="/favicon-192.png" alt="" width="46" height="46" style={{ borderRadius: 12, flexShrink: 0 }} />
+        <div className="ah-row-x">
+          <div className="ah-row-t">{HM_IPHONE ? 'Héritage est sur l’App Store' : 'Installe Héritage sur ton téléphone'}</div>
+          <div className="ah-row-d">{HM_IPHONE ? 'Avec ton rappel quotidien. Ta progression te suit.'
+            : inApp ? 'Ouvre cette page dans Chrome, puis touche « Installer ».'
+            : 'Une icône sur ton écran d’accueil, comme une app. Pas besoin du Play Store.'}</div>
+        </div>
+        {btn}
+      </div>
+      {how && <p className="ah-inst-h">{how}</p>}
+      <button className="ah-inst-x" aria-label="Plus tard" onClick={later}>×</button>
+    </section>
+  );
+}
+
 /* Site en interface « app » : résilier l'abonnement carte depuis le profil
    (promis dans l'e-mail de fin d'essai : « Profil › Résilier l'abonnement »). */
 function WebSubManage() {
@@ -11187,6 +11262,10 @@ const APP_HOME_CSS = `
 .ah-row { display:flex; align-items:center; gap:12px; }
 .ah-ic { width:42px; height:42px; flex-shrink:0; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#e6c84a; background:rgba(230,200,74,0.1); border:1px solid rgba(230,200,74,0.3); box-sizing:border-box; }
 .ah-row-x { flex:1; min-width:0; text-align:left; }
+.ah-inst { border-color:rgba(230,200,74,0.42); padding-right:18px; }
+.ah-inst .ah-row-t { padding-right:14px; }
+.ah-inst-h { margin:12px 0 0; padding:11px 13px; border-radius:14px; background:rgba(230,200,74,0.1); font:700 13px/1.5 'Plus Jakarta Sans',sans-serif; color:#f0ede6; text-align:left; }
+.ah-inst-x { position:absolute; top:2px; right:4px; width:34px; height:34px; border:0; background:none; color:rgba(240,237,230,0.45); font:400 20px/1 'Plus Jakarta Sans',sans-serif; cursor:pointer; }
 .ah-row-t { font:800 14.5px 'Plus Jakarta Sans',sans-serif; color:#f0ede6; }
 .ah-row-d { font:600 12px/1.45 'Plus Jakarta Sans',sans-serif; color:rgba(240,237,230,0.52); margin-top:2px; }
 .ah-share { display:block; width:100%; text-align:left; cursor:pointer; font-family:inherit; color:inherit; }
@@ -11835,6 +11914,7 @@ function AppHome({ navigate }) {
         </div>
       )}
       {guest && <p className="ah-proof"><b>{MEMBERS_COUNT} membres</b> apprennent déjà avec Héritage</p>}
+      {!HM_NATIVE && (guest || st.plays > 0) && <AppInstall />}
       {!guest && !first && <AppProgram data={data} st={st} isPro={isPro} onOpen={openSurah} onInv={function (x) { play('invocations/' + x.id); }} />}
 
       {!guest && (
