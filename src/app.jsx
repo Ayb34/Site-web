@@ -8809,7 +8809,8 @@ function ComprendrePage({ navigate }) {
       return;
     }
     if (trialing && user && !s.free) hmTrialRecord(user.uid, 'surah', s.id);
-    setSourate(s.surah === 1 ? cmpFatihaPart(s, cmpFatihaStep(st)) : s); setMode('discover');
+    // « Leçon 2 · la suite » passe déjà la leçon découpée : la recouper ne laissait que le verset 7.
+    setSourate(s.surah === 1 && !s.lesson ? cmpFatihaPart(s, cmpFatihaStep(st)) : s); setMode('discover');
   }
   /* Fin de l'avant-goût : « la suite » ouvre l'offre. Celui qui repart sans
      l'avoir demandée la voit une fois, si elle est due (hmOfferDue). */
