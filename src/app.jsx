@@ -1709,7 +1709,7 @@ function SubscriptionPage({ navigate }) {
         if (containerRef.current && checkoutRef.current === checkout) checkout.mount(containerRef.current);
       }, 80);
     } catch(err) {
-      if (myGen === genRef.current) { setCheckoutError(err.message); setCheckoutLoading(false); }
+      if (myGen === genRef.current) { hmFunnel('pay', 'erreur'); setCheckoutError('Le paiement n’a pas pu s’ouvrir. Vérifie ta connexion, puis réessaie.'); setCheckoutLoading(false); }
     } finally {
       busyRef.current = false;
     }
@@ -7681,7 +7681,16 @@ function StickyUpgradeBanner({ navigate }) {
   );
 }
 
-/* ─── QuickCheckoutModal — Option A : checkout direct sans auth ─── */
+/* ─── QuickCheckoutModal — la page de paiement du site ───
+   Refaite le 25/12/2026. Stripe, sur trois mois : 167 pages ouvertes, 18
+   tentatives, 13 paiements ou essais. Sur un téléphone, l'en-tête, le lien
+   mensuel, la frise et les onglets prenaient 400 px : le champ de la carte et
+   le bouton Apple Pay / Google Pay arrivaient SOUS le premier écran. Désormais
+   trois lignes, puis le formulaire. Tout le reste passe dessous : ne rien
+   remettre au-dessus. */
+const PAY_WHY_KEY = 'hm_pay_pourquoi_v1';
+function payWhyDue() { try { return Date.now() - (+localStorage.getItem(PAY_WHY_KEY) || 0) > 7 * 864e5; } catch (e) { return false; } }
+
 function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked }) {
   const { user } = useAuth();
   const [activeMethod, setActiveMethod] = React.useState(initialMethod || 'card');
@@ -7695,11 +7704,17 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
   const [showPlans, setShowPlans] = React.useState(!planPicked);
   // Essai accordé par le serveur pour cette page (faux pour qui en a déjà eu un).
   const [trialOk, setTrialOk] = React.useState(PRO_TRIAL);
+  // PayPal proposé dans le même formulaire que la carte, essai compris : plus d'onglets.
+  const [paypalIn, setPaypalIn] = React.useState(false);
   const trialShown = PRO_TRIAL && trialOk && plan === 'annual' && activeMethod === 'card';
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState(null);
+  /* Fermeture sans payer : une question, une réponse utile (null | 'q' | la
+     raison). Le formulaire reste chargé derrière, on le retrouve tel quel. */
+  const [ask, setAsk] = React.useState(null);
   const checkoutRef = React.useRef(null);
   const containerRef = React.useRef(null);
+  const wrapRef = React.useRef(null);
   const genRef = React.useRef(0);       // jeton de génération (anti-obsolète)
   const busyRef = React.useRef(false);  // verrou : 1 seule création à la fois
 
@@ -7727,6 +7742,7 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
       checkoutRef.current = null;
     }
   }
+  function goTop() { if (wrapRef.current) wrapRef.current.scrollTop = 0; }
 
   async function startCheckout(method, planArg) {
     var thePlan = planArg || plan;
@@ -7755,7 +7771,10 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
       var data = await res.json();
       if (data.error) throw new Error(data.error);
       if (myGen !== genRef.current) return;  // supplanté pendant le fetch
-      if (method === 'card' && thePlan === 'annual') setTrialOk(!!data.trial);
+      if (method === 'card') {
+        if (thePlan === 'annual') setTrialOk(!!data.trial);
+        setPaypalIn(!!data.paypal);
+      }
       hmFunnel('stripe');
       var checkout = await stripe.initEmbeddedCheckout({ clientSecret: data.clientSecret });
       if (myGen !== genRef.current) {        // supplanté pendant l'init -> on jette
@@ -7769,148 +7788,176 @@ function QuickCheckoutModal({ onClose, initialMethod, initialPlan, planPicked })
         if (containerRef.current && checkoutRef.current === checkout) checkout.mount(containerRef.current);
       }, 80);
     } catch (err) {
-      if (myGen === genRef.current) { setError(err.message); setLoading(false); }
+      if (myGen === genRef.current) {
+        hmFunnel('pay', 'erreur');
+        setError('Le paiement n’a pas pu s’ouvrir. Vérifie ta connexion, puis réessaie.');
+        setLoading(false);
+      }
     } finally {
       busyRef.current = false;
     }
   }
 
-  function handleClose() {
+  function leave() {
     destroyCheckout();
     onClose();
   }
+  function handleClose() {
+    if (ask || !checkoutRef.current || !payWhyDue()) { leave(); return; }
+    try { localStorage.setItem(PAY_WHY_KEY, String(Date.now())); } catch (e) {}
+    hmFunnel('pay', 'quitte');
+    goTop();
+    setAsk('q');
+  }
+  function resume() { hmFunnel('pay', 'reprend'); setAsk(null); }
 
   function switchMethod(m) {
+    setAsk(null);
     if (m === activeMethod && !error) return;
     setActiveMethod(m);
     startCheckout(m, plan);
   }
 
   function switchPlan(p) {
+    setAsk(null);
     if (p === plan && !error) return;
     setPlan(p);
     startCheckout(activeMethod, p);
   }
+  function otherPlan() { setShowPlans(true); goTop(); switchPlan(plan === 'annual' ? 'monthly' : 'annual'); }
+
+  const F = 'Plus Jakarta Sans,sans-serif';
+  const paypal = activeMethod === 'paypal';
+  const endDate = hmDateFr(new Date(Date.now() + PRO_TRIAL_DAYS * 864e5));
+  // [titre, unité, ligne verte, ligne grise]
+  const head = trialShown
+    ? ['0 € aujourd’hui', '', 'Puis ' + PRO_ANNUAL + '/an, à partir du ' + endDate, 'Un e-mail te prévient 2 jours avant. Résiliable en 1 clic.'] // « 7 jours gratuits » est déjà écrit en grand par Stripe, juste dessous
+    : plan === 'annual'
+      ? [PRO_ANNUAL, paypal ? ' pour 1 an' : '/an', 'Soit ' + PRO_EQ_MONTH + '/mois · tu économises ' + PRO_SAVE, paypal ? 'Un seul paiement, sans renouvellement automatique.' : HM_REFUND_LONG + '. Résiliable en 1 clic.']
+      : [PRO_MONTHLY, paypal ? ' pour 1 mois' : '/mois', paypal ? 'Un seul paiement, sans renouvellement automatique' : 'Résiliable en 1 clic depuis ton profil', HM_REFUND_LONG + '.'];
+  const tab = function (on, c) { return { flex: 1, minWidth: 0, minHeight: 38, padding: '6px 4px', borderRadius: 10, border: on ? '2px solid ' + c : '1px solid #e2e2e2', background: on ? 'rgba(200,167,39,0.08)' : '#fff', color: on ? '#1a1a1a' : '#666', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: F, whiteSpace: 'nowrap' }; };
+  const planBtn = function (on) { return { flex: 1, position: 'relative', padding: '7px 6px', borderRadius: 11, border: on ? '2px solid #c8a727' : '1px solid #e2e2e2', background: on ? 'rgba(200,167,39,0.08)' : '#fff', color: on ? '#1a1a1a' : '#555', cursor: 'pointer', fontFamily: F, textAlign: 'center' }; };
+  const lien = { background: 'none', border: 'none', color: '#666', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: F, padding: '8px 6px' };
+  const gros = { display: 'block', width: '100%', minHeight: 50, background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '12px 18px', borderRadius: 13, fontSize: 15.5, fontWeight: 800, cursor: 'pointer', fontFamily: F };
+
+  /* La question posée en partant, et la réponse à chaque raison. */
+  const WHY = [
+    ['prix', 'Le prix'],
+    ['oubli', trialShown ? 'J’ai peur d’oublier la fin de l’essai' : 'Je ne veux pas m’engager'],
+    !paypal && ['carte', 'Je ne veux pas donner ma carte'],
+    ['voir', 'Je veux d’abord découvrir'],
+  ].filter(Boolean);
+  const REP = {
+    prix: trialShown
+      ? ['Tu ne paies rien aujourd’hui', 'Tu as ' + PRO_TRIAL_DAYS + ' jours pour te faire ton avis. Ensuite, l’annuel revient à ' + PRO_EQ_MONTH + ' par mois.']
+      : ['L’annuel est le plus doux', 'Il revient à ' + PRO_EQ_MONTH + ' par mois, pour toute l’année.'],
+    oubli: trialShown
+      ? ['On te prévient', 'Un e-mail part 2 jours avant la fin. Tu peux même résilier dès aujourd’hui dans ton profil : ton essai continue jusqu’au ' + endDate + ', et rien n’est débité.']
+      : paypal
+        ? ['Aucun engagement', 'C’est un seul paiement, sans renouvellement automatique : tu n’as rien à résilier.']
+        : ['Aucun engagement', 'Tu résilies en 1 clic depuis ton profil. Et avec PayPal, c’est un seul paiement, sans renouvellement.'],
+    carte: ['Ta carte ne passe pas par nous', 'Tu la saisis chez Stripe, notre prestataire de paiement. Héritage Musulman ne voit jamais ton numéro. ' + (paypalIn ? 'Tu peux aussi choisir PayPal dans le formulaire.' : 'PayPal marche aussi : un seul paiement pour ' + (plan === 'annual' ? 'l’année' : 'le mois') + ', sans essai.')],
+    voir: ['Prends ton temps', 'Al-Fâtiha, le verset du jour et trois invocations restent ouverts.'],
+  };
+
+  const rep = ask && REP[ask];
 
   return (
-    <ModalPortal><div onClick={function (e) { if (e.target === e.currentTarget) handleClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.88)', backdropFilter: 'blur(12px)', zIndex: 10000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
-      <div className="checkout-modal" style={{ background: '#fff', borderRadius: 20, width: '100%', maxWidth: 520, position: 'relative', boxShadow: '0 40px 80px rgba(0,0,0,0.6)', marginTop: 'max(16px, env(safe-area-inset-top))', marginBottom: 16 }}>
+    <ModalPortal><div ref={wrapRef} onClick={function (e) { if (e.target === e.currentTarget) handleClose(); }}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.88)', backdropFilter: 'blur(12px)', zIndex: 10000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 'max(8px, env(safe-area-inset-top)) 8px 16px', overflowY: 'auto' }}>
+      <div className="checkout-modal" role="dialog" aria-modal="true" aria-label={ask ? 'Paiement non terminé' : 'Paiement'} style={{ background: '#fff', borderRadius: 18, width: '100%', maxWidth: 520, position: 'relative', boxShadow: '0 40px 80px rgba(0,0,0,0.6)', margin: ask ? 'auto 0' : 0, fontFamily: F }}>
+        <button onClick={handleClose} aria-label="Fermer" style={{ position: 'absolute', zIndex: 2, top: 9, right: 9, background: 'rgba(0,0,0,0.07)', border: 'none', borderRadius: '50%', width: 36, height: 36, cursor: 'pointer', fontSize: 15, color: '#1a1a1a' }}>✕</button>
 
-        {/* Header */}
-        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10, fontWeight: 700, color: '#c8a727', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 4 }}>Héritage Pro</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              {trialShown ? (
-                <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 24, fontWeight: 900, color: '#1a1a1a', lineHeight: 1 }}>{PRO_TRIAL_DAYS} jours gratuits</span>
-              ) : plan === 'annual' ? (
-                <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 26, fontWeight: 900, color: '#1a1a1a', lineHeight: 1 }}>{PRO_ANNUAL}<span style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>/an</span></span>
-              ) : (
-                <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 26, fontWeight: 900, color: '#1a1a1a', lineHeight: 1 }}>{PRO_MONTHLY}<span style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>/mois</span></span>
-              )}
-              <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10, color: '#15803d', fontWeight: 700, background: 'rgba(22,163,74,0.12)', padding: '2px 8px', borderRadius: 20 }}>✓ {HM_REFUND_LONG}</span>
-              {/* L'économie reste visible sur l'écran de paiement : c'est là que le doute revient. */}
-              {plan === 'annual' && (
-                <span style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10.5, color: '#15803d', fontWeight: 800, flexBasis: '100%' }}>
-                  {trialShown
-                    ? <>0 € aujourd’hui · puis {PRO_ANNUAL}/an ({PRO_EQ_MONTH}/mois)</>
-                    : <>Tu économises {PRO_SAVE} — {PRO_PER_DAY} par jour</>}
-                </span>
-              )}
+        {ask && (
+          <div style={{ padding: '20px 18px 16px' }}>
+            <h2 style={{ margin: '0 40px 6px 0', fontSize: 21, lineHeight: 1.25, fontWeight: 900, color: '#1a1a1a', fontFamily: F }}>{rep ? rep[0] : <>Rien n’a été débité.<br />Qu’est-ce qui te retient&nbsp;?</>}</h2>
+            <p style={{ margin: rep ? '0 0 18px' : '0 0 14px', fontSize: rep ? 15 : 13.5, lineHeight: 1.5, color: rep ? '#444' : '#666' }}>{rep ? rep[1] : 'Ta réponse nous aide à améliorer Héritage.'}</p>
+            {!rep && WHY.map(function (w) {
+              return <button key={w[0]} onClick={function () { hmFunnel('pay_raison', w[0]); setAsk(w[0]); }} style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 50, padding: '11px 14px', marginBottom: 8, borderRadius: 13, border: '1px solid #e2e2e2', background: '#fff', color: '#1a1a1a', fontSize: 15, fontWeight: 700, textAlign: 'left', cursor: 'pointer', fontFamily: F }}>{w[1]}<span aria-hidden="true" style={{ color: '#c8a727', fontSize: 19 }}>›</span></button>;
+            })}
+            {rep && <button style={gros} onClick={ask === 'voir' ? leave : resume}>{ask === 'voir' ? 'Continuer' : trialShown ? 'Reprendre mon essai gratuit' : 'Reprendre'}</button>}
+            {rep && (
+              <div style={{ textAlign: 'center', marginTop: 6 }}>
+                {ask === 'prix' && <button style={lien} onClick={otherPlan}>{plan === 'annual' ? 'Voir le mensuel à ' + PRO_MONTHLY : 'Voir l’annuel'}</button>}
+                {ask === 'carte' && !paypalIn && !paypal && <button style={lien} onClick={function () { switchMethod('paypal'); }}>Payer avec PayPal</button>}
+                {ask === 'voir' && <button style={lien} onClick={resume}>{trialShown ? 'Reprendre mon essai gratuit' : 'Revenir au paiement'}</button>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Caché, pas démonté : le formulaire Stripe garde ce qui y a été saisi. */}
+        <div style={{ display: ask ? 'none' : 'block' }}>
+          <div style={{ padding: '13px 14px 9px' }}>
+            <div style={{ fontSize: 22, fontWeight: 900, color: '#1a1a1a', lineHeight: 1.1, marginRight: 42 }}>{head[0]}<span style={{ fontSize: 13, fontWeight: 700, color: '#555' }}>{head[1]}</span></div>
+            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#15803d', lineHeight: 1.35, marginTop: 5 }}>{head[2]}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#555', lineHeight: 1.35, marginTop: 1 }}>{head[3]}</div>
+          </div>
+
+          {showPlans && (
+            <div style={{ padding: '6px 14px 9px', display: 'flex', gap: 8 }}>
+              <button onClick={function () { switchPlan('annual'); }} style={planBtn(plan === 'annual')}>
+                <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: '#15803d', color: '#fff', fontSize: 9.5, fontWeight: 800, padding: '1px 8px', borderRadius: 20, whiteSpace: 'nowrap' }}>{PRO_DISCOUNT}</span>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 900, lineHeight: 1.2 }}>{PRO_ANNUAL}<span style={{ fontSize: 11, fontWeight: 700 }}>/an</span></span>
+                <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#666' }}>soit {PRO_EQ_MONTH}/mois</span>
+              </button>
+              <button onClick={function () { switchPlan('monthly'); }} style={planBtn(plan === 'monthly')}>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 900, lineHeight: 1.2 }}>{PRO_MONTHLY}<span style={{ fontSize: 11, fontWeight: 700 }}>/mois</span></span>
+                <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#666' }}>{PRO_YEAR_AT_MONTHLY} sur un an</span>
+              </button>
             </div>
+          )}
+
+          {!paypalIn && (
+            <div style={{ padding: '0 14px', display: 'flex', gap: 8 }}>
+              <button onClick={function () { switchMethod('card'); }} style={tab(!paypal, '#c8a727')}>💳 {HM_WALLET ? 'Carte / ' + HM_WALLET : 'Carte bancaire'}</button>
+              {/* La durée suit le plan choisi : « 29,99 € · PayPal · 1 mois » laissait
+                  croire que PayPal facturait l'année pour un seul mois. */}
+              <button onClick={function () { switchMethod('paypal'); }} style={tab(paypal, '#FFC439')}>PayPal · {plan === 'annual' ? '1 an' : '1 mois'}</button>
+            </div>
+          )}
+
+          {loading && (
+            <div style={{ padding: '26px 20px 22px', textAlign: 'center' }}>
+              <div style={{ width: 34, height: 34, border: '3px solid #f0e8d0', borderTopColor: '#c8a727', borderRadius: '50%', margin: '0 auto 12px', animation: 'spin 0.8s linear infinite' }} />
+              <p style={{ color: '#666', fontSize: 13, margin: 0 }}>Chargement du paiement sécurisé…</p>
+            </div>
+          )}
+
+          {error && !loading && (
+            <div style={{ padding: '26px 20px', textAlign: 'center' }}>
+              <p style={{ color: '#dc2626', fontSize: 14, margin: '0 0 14px' }}>{error}</p>
+              <button onClick={function () { startCheckout(activeMethod); }} style={{ ...gros, width: 'auto', minHeight: 44, margin: '0 auto', padding: '10px 24px', fontSize: 14 }}>Réessayer</button>
+            </div>
+          )}
+
+          <div ref={containerRef} />
+
+          {/* Frise de l'essai (02/12/2026) : la peur, c'est « on va me prélever en
+              douce ». Elle s'affiche pendant le chargement, puis reste dessous. */}
+          {trialShown && (
+            <div style={{ margin: '4px 14px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(22,163,74,0.07)', border: '1px solid rgba(22,163,74,0.25)' }}>
+              {[
+                ['Aujourd’hui', '0 €, tout Héritage Pro débloqué'],
+                ['2 jours avant la fin', 'un e-mail te rappelle la date'],
+                ['Le ' + endDate, PRO_ANNUAL + ' pour l’année, seulement si tu gardes Pro'],
+              ].map(function (r, i) {
+                return (
+                  <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: i ? 7 : 0 }}>
+                    <span style={{ width: 9, height: 9, boxSizing: 'border-box', borderRadius: '50%', marginTop: 5, flexShrink: 0, background: i === 0 ? '#16a34a' : '#fff', border: '2px solid #16a34a' }} />
+                    <span style={{ fontSize: 13, color: '#1a1a1a', lineHeight: 1.4 }}><b>{r[0]}</b> : {r[1]}</span>
+                  </div>
+                );
+              })}
+              <div style={{ fontSize: 12, color: '#15803d', fontWeight: 700, marginTop: 9, lineHeight: 1.4 }}>Résiliable en 1 clic depuis ton profil. Rien n’est prélevé si tu arrêtes avant.</div>
+            </div>
+          )}
+
+          <div style={{ padding: '8px 14px 14px', textAlign: 'center' }}>
+            {!showPlans && <button onClick={otherPlan} style={lien}>{plan === 'annual' ? 'Préférer le mensuel (' + PRO_MONTHLY + '/mois)' : 'Préférer l’annuel (' + PRO_EQ_MONTH + '/mois)'}</button>}
+            <p style={{ margin: '4px 0 0', color: '#666', fontSize: 12, lineHeight: 1.5 }}>🔒 Paiement sécurisé par Stripe · {HM_REFUND_LONG}</p>
           </div>
-          <button onClick={handleClose} style={{ background: 'rgba(0,0,0,0.07)', border: 'none', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>✕</button>
         </div>
-
-        {/* Choix du plan — annuel mis en avant */}
-        {!showPlans && (
-          <div style={{ padding: '10px 14px 0', textAlign: 'center' }}>
-            <button onClick={function () { setShowPlans(true); switchPlan(plan === 'annual' ? 'monthly' : 'annual'); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', padding: 2 }}>
-              {plan === 'annual' ? 'Préférer le mensuel (' + PRO_MONTHLY + '/mois)' : 'Préférer l’annuel (' + PRO_EQ_MONTH + '/mois)'}
-            </button>
-          </div>
-        )}
-        {showPlans && <div style={{ padding: '12px 14px 0', display: 'flex', gap: 8 }}>
-          <button onClick={() => switchPlan('annual')}
-            style={{ flex: 1, position: 'relative', padding: '11px 8px', borderRadius: 12, border: plan === 'annual' ? '2px solid #c8a727' : '1px solid #e5e5e5', background: plan === 'annual' ? 'rgba(200,167,39,0.08)' : '#fff', cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', transition: 'all 0.15s', textAlign: 'center' }}>
-            <span style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg,#22c55e,#16a34a)', color: '#fff', fontSize: 9, fontWeight: 800, padding: '2px 8px', borderRadius: 20, whiteSpace: 'nowrap' }}>{PRO_DISCOUNT}</span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 900, color: plan === 'annual' ? '#1a1a1a' : '#444', lineHeight: 1.1 }}>{PRO_ANNUAL}<span style={{ fontSize: 11, fontWeight: 700 }}>/an</span></span>
-            <span style={{ display: 'block', fontSize: 10.5, color: plan === 'annual' ? '#b8960a' : '#888', fontWeight: 700, marginTop: 2 }}>soit {PRO_EQ_MONTH}/mois</span>
-          </button>
-          <button onClick={() => switchPlan('monthly')}
-            style={{ flex: 1, padding: '11px 8px', borderRadius: 12, border: plan === 'monthly' ? '2px solid #c8a727' : '1px solid #e5e5e5', background: plan === 'monthly' ? 'rgba(200,167,39,0.08)' : '#fff', cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', transition: 'all 0.15s', textAlign: 'center' }}>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 900, color: plan === 'monthly' ? '#1a1a1a' : '#444', lineHeight: 1.1 }}>{PRO_MONTHLY}<span style={{ fontSize: 11, fontWeight: 700 }}>/mois</span></span>
-            <span style={{ display: 'block', fontSize: 10.5, color: hmPromoOn() ? '#b07d00' : '#888', fontWeight: hmPromoOn() ? 800 : 600, marginTop: 2 }}>{hmPromoOn() ? 'Offre de lancement' : PRO_YEAR_AT_MONTHLY + ' sur un an'}</span>
-          </button>
-        </div>}
-        {plan === 'monthly' && hmPromoOn() && (
-          <div style={{ padding: '10px 14px 0' }}><PromoCountdown light style={{ marginBottom: 0 }} /></div>
-        )}
-
-        {/* Frise de l'essai (02/12/2026) : 5 pages de paiement ouvertes, 5 abandons à l'étape
-            carte. La peur, c'est « on va me prélever en douce » : on montre quand et comment. */}
-        {trialShown && (
-          <div style={{ margin: '12px 14px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(22,163,74,0.07)', border: '1px solid rgba(22,163,74,0.25)', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
-            {[
-              ['Aujourd’hui', '0 €, tout Héritage Pro débloqué'],
-              ['2 jours avant la fin', 'un e-mail te rappelle la date'],
-              ['Jour ' + PRO_TRIAL_DAYS, PRO_ANNUAL + ' pour l’année, seulement si tu gardes Pro'],
-            ].map(function (r, i) {
-              return (
-                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: i ? 7 : 0 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', marginTop: 4, flexShrink: 0, background: i === 0 ? '#16a34a' : '#fff', border: '2px solid #16a34a' }} />
-                  <span style={{ fontSize: 12.5, color: '#1a1a1a', lineHeight: 1.35 }}><b>{r[0]}</b> : {r[1]}</span>
-                </div>
-              );
-            })}
-            <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 700, marginTop: 9 }}>Résiliable en 1 clic depuis ton profil. Rien n’est prélevé si tu arrêtes avant.</div>
-          </div>
-        )}
-
-        {/* Tabs méthode de paiement */}
-        <div style={{ padding: '10px 14px 0', display: 'flex', gap: 8 }}>
-          <button onClick={() => switchMethod('card')}
-            style={{ flex: 1, padding: '9px 6px', borderRadius: 10, border: activeMethod === 'card' ? '2px solid #c8a727' : '1px solid #e5e5e5', background: activeMethod === 'card' ? 'rgba(200,167,39,0.08)' : '#fff', color: activeMethod === 'card' ? '#b8960a' : '#666', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', transition: 'all 0.15s' }}>
-            💳 Carte / Apple Pay
-          </button>
-          <button onClick={() => switchMethod('paypal')}
-            style={{ flex: 1, padding: '9px 6px', borderRadius: 10, border: activeMethod === 'paypal' ? '2px solid #FFC439' : '1px solid #e5e5e5', background: activeMethod === 'paypal' ? 'rgba(255,196,57,0.10)' : '#fff', color: activeMethod === 'paypal' ? '#003087' : '#666', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', transition: 'all 0.15s' }}>
-            {/* La durée suit le plan choisi. Figée à « 1 mois », elle s'affichait
-                aussi sous l'annuel : on lisait « 29,99 € · PayPal · 1 mois », de
-                quoi croire que PayPal facturait l'année pour un seul mois. */}
-            PayPal · {plan === 'annual' ? '1 an' : '1 mois'}
-          </button>
-        </div>
-
-        {/* Loading */}
-        {loading && (
-          <div style={{ padding: '50px 20px', textAlign: 'center', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
-            <div style={{ width: 36, height: 36, border: '3px solid #f0e8d0', borderTopColor: '#c8a727', borderRadius: '50%', margin: '0 auto 14px', animation: 'spin 0.8s linear infinite' }} />
-            <p style={{ color: '#888', fontSize: 13 }}>Chargement du paiement sécurisé…</p>
-          </div>
-        )}
-
-        {/* Error */}
-        {error && !loading && (
-          <div style={{ padding: '30px 20px', textAlign: 'center', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
-            <div style={{ fontSize: 28, marginBottom: 10 }}>⚠️</div>
-            <p style={{ color: '#dc2626', fontSize: 13, marginBottom: 16 }}>{error}</p>
-            <button onClick={() => startCheckout(activeMethod)} style={{ background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '10px 22px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>Réessayer</button>
-          </div>
-        )}
-
-        {/* Stripe checkout */}
-        <div ref={containerRef} />
-
-        {/* Trust */}
-        {!loading && !error && (
-          <div style={{ padding: '8px 14px 14px', display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap', borderTop: '1px solid #f5f5f5', marginTop: 4 }}>
-            {['🔒 Paiement sécurisé', '📵 Sans pub'].map(function (t) {
-              return <span key={t} style={{ color: '#555', fontSize: 11, fontFamily: 'Plus Jakarta Sans,sans-serif' }}>{t}</span>;
-            })}
-          </div>
-        )}
       </div>
     </div></ModalPortal>
   );
@@ -9127,7 +9174,7 @@ function WebCmpProModal({ onClose, quranPct, maxQuranPct, sourates, src }) {
         <div className="pro-modal-footer" style={{ padding: '12px 26px 16px' }}>
           <ProBuyButton plan={plan} onClick={function () { onClose(); openQuickCheckout('card', plan); }} />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 10, flexWrap: 'wrap', fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 11, color: 'rgba(240,237,230,0.5)' }}>
-            <span>✓ {HM_REFUND}</span><span>🔒 Stripe · Apple Pay</span>
+            <span>✓ {HM_REFUND}</span><span>🔒 Stripe{HM_WALLET ? ' · ' + HM_WALLET : ''}</span>
           </div>
           <p style={{ fontFamily: 'Plus Jakarta Sans,sans-serif', fontSize: 10.5, color: 'rgba(240,237,230,0.42)', margin: '-2px 0 8px' }}>{HM_SUPPORT}</p>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(240,237,230,0.32)', fontSize: 13, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif' }}>
@@ -11003,6 +11050,10 @@ function WebRappelCard({ on, onToggle, home }) {
    impossible (et la connexion Google bloquée) : on ouvre Chrome. */
 const HM_ANDROID = (function () { try { return !HM_NATIVE && /Android/i.test(navigator.userAgent); } catch (e) { return false; } })();
 const HM_IPHONE = (function () { try { return !HM_NATIVE && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)); } catch (e) { return false; } })();
+/* Le portefeuille que CE téléphone sait ouvrir. Android lisait « Carte / Apple Pay »
+   (73 % des visiteurs du site) ; Google Pay ne marche pas dans les navigateurs de
+   TikTok et d'Instagram, on n'y promet donc que la carte. */
+const HM_WALLET = HM_IPHONE ? 'Apple Pay' : HM_ANDROID && !hmInAppBrowser() ? 'Google Pay' : '';
 const HM_INSTALLED = (function () { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
 const HM_INST_KEY = 'hm_installe_v1';
 function hmChromeUrl() {
@@ -13179,6 +13230,7 @@ function App() {
     } catch (e) {}
     if (isPro) return;
     setQuickCheckoutPlan(plan === 'monthly' ? 'monthly' : 'annual');
+    setQuickCheckoutPicked(true);
     if (!user) { setPendingCheckout('card'); setAuthMode('login'); setShowAuth(true); return; }
     setQuickCheckoutMethod('card');
   }, [user, proResolved, isPro]);

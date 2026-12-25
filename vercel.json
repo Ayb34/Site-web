@@ -11,6 +11,15 @@
   ],
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "payment=(self \"https://js.stripe.com\" \"https://checkout.stripe.com\")"
+        }
+      ]
+    },
+    {
       "source": "/.well-known/apple-developer-merchantid-domain-association",
       "headers": [
         {

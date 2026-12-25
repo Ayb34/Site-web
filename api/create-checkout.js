@@ -14,6 +14,13 @@ const PAYPAL_PLANS = {
 
 const TRIAL_DAYS = 7;
 
+/* PayPal dans l'abonnement, essai de 7 jours compris, dans le même formulaire
+   que la carte. À passer à true APRÈS avoir activé les paiements récurrents de
+   PayPal dans Stripe (Paramètres › Moyens de paiement › PayPal, réponse sous
+   cinq jours ouvrés) et vérifié une page de paiement. Tant que c'est false,
+   PayPal reste un paiement unique, sans essai, dans son onglet. */
+const PAYPAL_ABO = false;
+
 /* Prix régional (09/12/2026, choix d'Ayoub) : annuel à 14,99 € pour les
    visiteurs de ces pays (en-tête Vercel x-vercel-ip-country). Même liste que
    HM_PPP_COUNTRIES dans src/app.jsx, qui affiche ce prix. Le mensuel ne
@@ -113,12 +120,11 @@ module.exports = async (req, res) => {
          déjà eu un abonnement Stripe (essai compris) paie directement. */
       const trial = plan === 'annual' && await essaiPossible(email);
       // Abonnement carte + Apple Pay / Google Pay — méthodes gérées via Dashboard Stripe
-      session = await stripe.checkout.sessions.create({
+      const params = {
         mode: 'subscription',
         line_items: [ppp
           ? { price_data: { currency: 'eur', unit_amount: PPP_ANNUAL_CENTS, recurring: { interval: 'year' }, product: await produitPro() }, quantity: 1 }
           : { price: plan === 'monthly' ? PRICE_MONTHLY : PRICE_ANNUAL, quantity: 1 }],
-        payment_method_types: ['card'],
         expires_at: expiresAt,
         ui_mode: 'embedded',
         return_url: `${origin}/?psid={CHECKOUT_SESSION_ID}#payment-success`,
@@ -133,8 +139,14 @@ module.exports = async (req, res) => {
           custom_text: { submit: { message: '0 € aujourd’hui. Un e-mail te prévient avant la fin de l’essai, et tu peux résilier en 1 clic depuis ton profil : rien ne sera prélevé.' } },
         } : {}),
         ...(email ? { customer_email: email } : {}),
-      });
-      return res.json({ clientSecret: session.client_secret, trial });
+      };
+      if (PAYPAL_ABO) {
+        try { session = await stripe.checkout.sessions.create({ ...params, payment_method_types: ['card', 'paypal'] }); }
+        catch (e) { console.error('PayPal en abonnement refusé, carte seule :', e.message); }
+      }
+      const paypal = !!session;
+      if (!session) session = await stripe.checkout.sessions.create({ ...params, payment_method_types: ['card'] });
+      return res.json({ clientSecret: session.client_secret, trial, paypal });
     }
 
     res.json({ clientSecret: session.client_secret });
