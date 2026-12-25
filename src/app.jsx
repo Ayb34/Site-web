@@ -119,7 +119,7 @@ function hmFunnel(evt, src) {
   if (!u || !window._db) {
     try {
       var q = JSON.parse(localStorage.getItem('hm_funnel_pending') || '[]');
-      if (q.length < 30) { q.push([key, Date.now()]); localStorage.setItem('hm_funnel_pending', JSON.stringify(q)); }
+      if (q.length < 60) { q.push([key, Date.now()]); localStorage.setItem('hm_funnel_pending', JSON.stringify(q)); }
     } catch (e) {}
     return;
   }
@@ -1230,7 +1230,16 @@ const HM_GOOGLE_G = (
 );
 
 /* --- Auth Modal --- */
+/* Ce que la personne va garder en créant son compte, dit au moment où elle le
+   crée. Posé juste avant openAuth, lu une fois. */
+let hmAuthNote = null;
+function hmKeepNote(n) {
+  return n > 0
+    ? { t: n > 1 ? 'Garde tes ' + n + ' mots' : 'Garde ton premier mot', s: 'Ton compte gratuit garde tout et ouvre la leçon\u00a02.' }
+    : { t: 'La leçon 2 t’attend', s: 'Crée ton compte gratuit pour continuer Al\u2011Fâtiha.' };
+}
 function AuthModal({ onClose, initialTab }) {
+  const [note] = useState(function () { const n = hmAuthNote; hmAuthNote = null; return n; });
   /* L'onglet d'ouverture suit le bouton qui a ouvert la modale : « Connexion »
      doit montrer le formulaire de connexion, pas celui d'inscription. La
      modale est demontee a la fermeture, donc cet etat initial est relu a
@@ -1367,7 +1376,12 @@ function AuthModal({ onClose, initialTab }) {
         </div>
         {/* Ce que donne le compte, au moment de le créer : sans cette ligne, la
             modale ne disait que « Créer un compte » — un effort sans contrepartie. */}
-        {tab === 'signup' && !checkoutIntent && !forgotMode && (
+        {tab === 'signup' && !checkoutIntent && !forgotMode && note && (
+          <p style={{ textAlign: 'center', color: 'rgba(240,237,230,0.75)', fontSize: 14, lineHeight: 1.5, margin: '-12px 0 18px', textWrap: 'balance', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+            <strong style={{ color: '#e6c84a', fontSize: 16 }}>{note.t}</strong><br />{note.s}
+          </p>
+        )}
+        {tab === 'signup' && !checkoutIntent && !forgotMode && !note && (
           <p style={{ textAlign: 'center', color: 'rgba(240,237,230,0.75)', fontSize: 13.5, lineHeight: 1.5, margin: '-12px 0 18px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
             <strong style={{ color: '#e6c84a' }}>{HM_NATIVE ? 'Compte gratuit' : 'Gratuit, sans carte bancaire'}</strong><br />{HM_TASTE ? 'Al-Fâtiha offerte' : '1 partie offerte chaque jour'} · ta progression gardée
           </p>
@@ -8769,9 +8783,11 @@ function ComprendrePage({ navigate }) {
   }, []);
   React.useEffect(function () {
     // Site : un invité peut écouter et lire librement → on ouvre aussi pour lui.
-    if (!data || !hmWantOpen || (HM_NATIVE ? !user : user === undefined)) return;
+    if (!data || !hmWantOpen || user === undefined) return;
     const w = hmWantOpen;
     const s = (data.surahs || []).find(function (x) { return w.id ? x.id === w.id : x.surah === w.surah; });
+    // App sans compte : Al-Fâtiha s'affiche d'elle-même ; une autre sourate montre son 1er verset.
+    if (HM_NATIVE && !user && (!s || s.free)) return;
     // Abonné dont le statut n'est pas encore lu : on attend, sinon il verrait un verrou.
     if (s && !s.free && user && !isPro && !proReady) return;
     hmWantOpen = null;
@@ -8779,10 +8795,9 @@ function ComprendrePage({ navigate }) {
     openSourate(s);
     hmScrollTop();
   }, [data, user, isPro, proReady, wantTick]);
-  /* App, essai sans compte : la personne a écouté 2 versets d'Al-Fâtiha, a
-     touché « Maintenant, joue » et s'est inscrite. On lance tout de suite la
-     partie, sans repasser par le menu (25/11/2026 : la moitié des inscrits ne
-     jouait jamais). */
+  /* App : la personne a fini la leçon 1 sans compte, a touché « Leçon 2 » et
+     s'est inscrite. La leçon 2 s'ouvre toute seule, sans repasser par le menu
+     (25/11/2026 : la moitié des inscrits ne jouait jamais). */
   const tasteGateRef = React.useRef(false);
   React.useLayoutEffect(function () {
     if (!HM_NATIVE || !user || !data || !tasteGateRef.current) return;
@@ -8790,7 +8805,7 @@ function ComprendrePage({ navigate }) {
     hmWantOpen = null; // la partie promise passe avant une sourate demandée plus tôt
     setShowGate(false);
     const s = (data.surahs || []).find(function (x) { return x.surah === 1; });
-    if (s) { setSourate(cmpFatihaPart(s, 1)); setMode('play'); hmScrollTop(); }
+    if (s) { setSourate(cmpFatihaPart(s, cmpFatihaStep(st))); setMode('discover'); hmScrollTop(); }
   }, [user, data]);
   /* Site (28/11/2026) : « Maintenant, joue » sans compte ouvre l'inscription ;
      une fois inscrit, la partie de CETTE sourate démarre seule. Avant, la
@@ -8928,16 +8943,36 @@ function ComprendrePage({ navigate }) {
     );
   }
 
+  /* ═══ App sans compte (1.0.4, 25/12/2026) ═══
+     La leçon 1 entière, jeu et résultat compris, puis l'offre, puis le compte au
+     moment de garder ses mots et d'ouvrir la leçon 2. Avant, le compte était
+     demandé juste avant le jeu : environ 6 téléchargements sur 10 s'arrêtaient
+     là, sans avoir rien réussi ni vu l'offre. Le site garde sa règle (jouer
+     demande un compte). */
   if (HM_NATIVE && !user) {
     const fat = sourates.find(function (x) { return x.surah === 1; });
     if (fat) {
-      const taste = cmpFatihaPart(fat, 1);
+      const cur = sourate && (sourate.preview || sourate.lesson === 1) ? sourate : cmpFatihaPart(fat, 1);
       return shell(
         <>
-          <CmpTrialMark />
-          <CmpDiscover sourate={taste} playAyah={playAyah} audioRef={audioRef} preview={false}
-            onPlay={function () { tasteGateRef.current = true; setShowGate(true); }} onBack={function () { navigate('home'); }} />
-          {showGate && <GuestGateModal context="comprendre" onClose={function () { setShowGate(false); }} />}
+          {mode === 'play' ? (
+            <CmpPlay sourate={cur} st={st} onBack={function () { setMode('discover'); }}
+              onFinish={function (res) { commitResult(res); hmAppTrialTake('cmp'); window.__cmpLastRes = res; setMode('result'); }} />
+          ) : mode === 'result' ? (
+            <CmpResult guest res={window.__cmpLastRes} sourate={cur} st={st} pct={pct} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} lvl={lvl} isPro={false}
+              onReplay={function () { setMode('discover'); }} onHub={function () { navigate('home'); }}
+              onPro={function (src) { setShowPro(typeof src === 'string' ? src : true); }}
+              onNext={function () {
+                tasteGateRef.current = true;
+                hmAuthNote = hmKeepNote(mastered);
+                openAuth('signup');
+              }} />
+          ) : (
+            <CmpDiscover key={cur.id + (cur.preview ? '-avant' : '')} sourate={cur} playAyah={playAyah} audioRef={audioRef} preview={!!cur.preview}
+              onPlay={function () { if (cur.preview) { askPro(cur); return; } setSourate(cur); setMode('play'); }}
+              onBack={function () { navigate('home'); }} />
+          )}
+          {showPro && <CmpProModal src={typeof showPro === 'string' ? showPro : 'cmp'} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} navigate={navigate} onClose={function () { setShowPro(false); }} onDone={resumeAfterPro} />}
         </>
       );
     }
@@ -8957,11 +8992,6 @@ function ComprendrePage({ navigate }) {
       {showPro && <CmpProModal src={typeof showPro === 'string' ? showPro : 'cmp'} quranPct={quranPct} maxQuranPct={maxQuranPct} sourates={sourates} mastered={mastered} navigate={navigate} onClose={function(){ setShowPro(false); }} onDone={resumeAfterPro} />}
     </>
   );
-}
-
-function CmpTrialMark() {
-  React.useEffect(function () { hmAppTrialTake('cmp'); }, []);
-  return null;
 }
 
 // ── HUB ──
@@ -9719,7 +9749,7 @@ function CmpRappelAsk({ rappel, onRappel }) {
   );
 }
 
-function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro, onReplay, onHub, onPro, onNext, rappel, onRappel }) {
+function CmpResult({ guest, res, sourate, st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro, onReplay, onHub, onPro, onNext, rappel, onRappel }) {
   const { openPaywall } = useAuth();
   const GOLD = '#e6c84a';
   const GREEN = '#4ade80';
@@ -9843,7 +9873,7 @@ function CmpResult({ res, sourate, st, pct, quranPct, maxQuranPct, sourates, mas
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)' }}>{next.lesson ? (next.lesson === 2 ? 'Leçon 2 · la suite' : 'Leçon ' + next.lesson) : sourate.daily ? 'Toute la sourate' : 'Sourate suivante'}</span>
               <span translate="no" style={{ display: 'block', fontSize: 18, fontWeight: 900, color: '#fff', lineHeight: 1.25 }}>{next.name}</span>
-              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{next.lesson ? next.ayahs.length + ' versets' : next.fr} · {nextWords} mots{nextLocked ? ' · 1er verset offert' : ''}</span>
+              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{next.lesson ? next.ayahs.length + ' versets' : next.fr} · {nextWords} mots{guest ? ' · compte gratuit' : nextLocked ? ' · 1er verset offert' : ''}</span>
             </span>
             <span style={{ fontSize: 24, fontWeight: 900, color: '#fff' }}>→</span>
           </button>
@@ -10590,9 +10620,11 @@ function hmRoute(h) {
    qu'un compte soit exigé avant d'avoir pu essayer (règle 5.1.1 v) ; Ayoub ne
    veut pas qu'on puisse tout faire sans compte. Donc UN essai par activité et
    par téléphone, une fois pour toutes (pas chaque jour) : 1 manche de Blind
-   Test, 1 question de quiz, la leçon 1 d'Al-Fâtiha, le Test Fâtiha. Rien n'est
-   enregistré sans compte. `hmTrialLive` laisse finir l'essai en cours : on ne
-   ferme la porte qu'en revenant sur l'activité. */
+   Test, 1 question de quiz, la leçon 1 d'Al-Fâtiha, le Test Fâtiha. Depuis la
+   1.0.4, la leçon 1 se joue jusqu'au bout sans compte : l'essai est pris quand
+   elle est FINIE, et ses mots passent sur le compte à l'inscription
+   (hmPullProgress). `hmTrialLive` laisse finir l'essai en cours : on ne ferme
+   la porte qu'en revenant sur l'activité. */
 const HM_APP_TRIAL_KEY = 'hm_app_trial_v1';
 let hmTrialLive = '';
 function hmAppTrialKind(page) {
@@ -10603,6 +10635,7 @@ function hmAppTrialKind(page) {
   return '';
 }
 function hmAppTrialUsed(kind) {
+  if (kind === 'cmp') return (cmpLoad().plays || 0) > 0;
   try { return !!JSON.parse(localStorage.getItem(HM_APP_TRIAL_KEY) || '{}')[kind]; } catch (e) { return false; }
 }
 function hmAppTrialTake(kind) {
@@ -10785,7 +10818,14 @@ function hmPullProgress(uid) {
   if (!window._db) return;
   window._db.collection('users').doc(uid).get().then(function (doc) {
     const d = doc.exists ? doc.data() : {};
-    if (d.comprendre) cmpSave(cmpMerge(cmpLoad(), d.comprendre));
+    const local = cmpLoad();
+    const all = d.comprendre ? cmpMerge(local, d.comprendre) : local;
+    if (d.comprendre) cmpSave(all);
+    /* La leçon jouée sans compte (1.0.4) rejoint le compte tout de suite, pas à la
+       leçon suivante. */
+    if ((local.plays || 0) > 0 && cmpLearnedCount(all.words) > cmpLearnedCount((d.comprendre || {}).words)) {
+      doc.ref.set({ comprendre: all, comprendreUpdatedAt: Date.now() }, { merge: true }).catch(function () {});
+    }
     const remote = d.scores || {};
     Object.keys(remote).forEach(function (k) {
       if (!/^(quiz_score_|blindtest_score_)/.test(k)) return;
@@ -10808,6 +10848,7 @@ function hmPullProgress(uid) {
 /* Écran affiché à la place d'une activité quand on n'est pas connecté. */
 function AppGate({ page, navigate }) {
   const { openAuth } = useAuth();
+  const words = page === 'comprendre' ? cmpLearnedCount(cmpLoad().words) : 0;
   const what = page === 'blind-test' ? 'au Blind Test' : page.indexOf('quiz') === 0 ? 'aux quiz' : page === 'test' ? 'au test Al-Fâtiha' : page === 'profile' ? 'et voir ta progression' : 'à Comprendre le Coran';
   return (
     <main className="app-page" style={{ textAlign: 'center', paddingTop: 40 }}>
@@ -10815,9 +10856,11 @@ function AppGate({ page, navigate }) {
       <p className="app-ph-eye">◆ Compte gratuit</p>
       {page === 'profile'
         ? <h1 className="app-ph-t">Connecte-toi<br /><span>pour ta progression.</span></h1>
+        : words ? <h1 className="app-ph-t">Tu comprends déjà<br /><span>{words} mot{words > 1 ? 's' : ''}.</span></h1>
         : <h1 className="app-ph-t">Tu as eu<br /><span>un aperçu.</span></h1>}
       <p className="app-ph-sub" style={{ marginBottom: 24 }}>{page === 'profile'
         ? <>Crée ton compte gratuit : il garde ta progression, ta série et tes scores, dans l'app comme sur le site.</>
+        : words ? <>Crée ton compte gratuit pour les garder et ouvrir la leçon 2 d’Al-Fâtiha. Ça prend 10 secondes.</>
         : <>Pour continuer {what}, crée ton compte gratuit : il garde ta progression, ta série et tes scores. Ça prend 10 secondes.</>}</p>
       <button className="app-cta" onClick={function () { openAuth('signup'); }}>Créer mon compte gratuit</button>
       <button className="app-link" style={{ display: 'block', margin: '10px auto 0' }} onClick={function () { openAuth('login'); }}>J'ai déjà un compte</button>
@@ -11535,7 +11578,7 @@ function appDayIndex() { return Math.floor(Date.parse(hmDay(0) + 'T12:00:00Z') /
 function appDateLabel() {
   const d = new Date();
   let g = '';
-  try { g = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) {}
+  try { g = hmPremier(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })); } catch (e) {}
   g = g ? g.charAt(0).toUpperCase() + g.slice(1) : '';
   let h = '';
   try {
@@ -11874,6 +11917,7 @@ function AppHome({ navigate }) {
   const firstName = user && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '';
   const played = guest ? {} : hmPlayedToday();
   const cmpTried = hmAppTrialUsed('cmp');
+  const kept = guest && cmpTried ? cmpLearnedCount(st.words) : 0;
   const leftMs = Math.max(0, hmNextMidnight() - Date.now());
 
   function tap() { if (window.HMNative) window.HMNative.tap(); }
@@ -11893,7 +11937,7 @@ function AppHome({ navigate }) {
     if (!hmOnboard()) { setOnboard('questions'); return; }
     hmWantOpen = { surah: 1 }; navigate('comprendre');
   }
-  function guestGo() { tap(); if (cmpTried) openAuth('signup'); else if (!hmOnboard()) setOnboard('questions'); else navigate('comprendre'); }
+  function guestGo() { tap(); if (cmpTried) { hmAuthNote = hmKeepNote(kept); openAuth('signup'); } else if (!hmOnboard()) setOnboard('questions'); else navigate('comprendre'); }
   function openSurah(s) { tap(); hmWantOpen = { id: s.id }; navigate('comprendre'); }
   function buyPro() { tap(); hmFunnelLast = 'accueil-app'; openQuickCheckout(); }
   function nextHadith(step) { setHi(function (i) { return (i + (step || 1) + APP_HADITHS.length) % APP_HADITHS.length; }); }
@@ -11990,12 +12034,12 @@ function AppHome({ navigate }) {
         <div className="ah-hero" role="button" tabIndex={0} onClick={guestGo}>
           <AppStar />
           <div className="ah-eye">◆ Bienvenue</div>
-          <div className="ah-hero-t">Comprends ce que <span>tu récites</span></div>
+          <div className="ah-hero-t">{kept ? <>Tu comprends déjà <span style={{ whiteSpace: 'nowrap' }}>{kept} mot{kept > 1 ? 's' : ''}</span></> : <>Comprends ce que <span>tu récites</span></>}</div>
           <div className="ah-hero-s">{cmpTried
-            ? 'Tu as eu un aperçu d’Al-Fâtiha. Crée ton compte gratuit pour jouer et garder ta progression.'
+            ? (kept ? 'Crée ton compte gratuit : il les garde, et la leçon 2 d’Al-Fâtiha t’attend.' : 'La leçon 2 d’Al-Fâtiha t’attend. Crée ton compte gratuit pour continuer.')
             : 'Commence par Al-Fâtiha : écoute chaque mot et découvre son sens. Sans compte.'}</div>
           {heroAr && !cmpTried && <div className="ah-ar" lang="ar">{heroAr}</div>}
-          <span className="ah-cta">{cmpTried ? 'Créer mon compte gratuit' : 'Commencer'} <span aria-hidden="true">→</span></span>
+          <span className="ah-cta">{cmpTried ? 'Continuer' : 'Commencer'} <span aria-hidden="true">→</span></span>
           <button className="ah-link" onClick={function (e) { e.stopPropagation(); openAuth('login'); }}>J’ai déjà un compte</button>
         </div>
       ) : (
@@ -12125,7 +12169,7 @@ function AppHome({ navigate }) {
         </div>
       </section>
 
-      {!guest && !isPro && data && (
+      {(!guest || (HM_NATIVE && cmpTried)) && !isPro && data && (
         <div className="ah-pro" role="button" tabIndex={0} onClick={buyPro}>
           <AppStar />
           <div className="ah-pro-eye">✦ HÉRITAGE PRO</div>
@@ -12274,7 +12318,9 @@ function useStoreTick() {
     return function () { window.removeEventListener('hm-store', on); };
   }, []);
 }
-function hmDateFr(d, week) { return d.toLocaleDateString('fr-FR', week ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' }); }
+/* « 1er janvier », pas « 1 janvier » : le navigateur ne le fait pas seul. */
+function hmPremier(s) { return s.replace(/(^|\s)1 (?=\D)/, '$11er '); }
+function hmDateFr(d, week) { return hmPremier(d.toLocaleDateString('fr-FR', week ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' })); }
 
 /* Bandeau « ton paiement n'est pas passé » (app). Du 10 au 23/12, 13 essais
    finis sur 35 ont échoué sur la carte, et rien dans l'app ne le disait. */
