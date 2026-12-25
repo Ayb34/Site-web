@@ -1057,7 +1057,25 @@ function ProPlanPicker({ plan, setPlan }) {
 }
 
 /* Bouton d'achat du mur : libellé et montant suivent le plan choisi. */
+/* Prépare la caisse dès que l'offre s'affiche : réveille la fonction de paiement
+   (0,19 s au lieu de 0,74 s à froid, un appel sur deux, mesuré le 25/12/2026) et
+   ouvre les connexions vers Stripe. Demande vide : aucun paiement n'est créé. */
+let hmPayChaud = 0;
+function hmPayPrep() {
+  if (HM_NATIVE || Date.now() - hmPayChaud < 240000) return;
+  const first = !hmPayChaud;
+  hmPayChaud = Date.now();
+  try { fetch(HM_API + '/api/create-checkout', { method: 'OPTIONS' }).catch(function () {}); } catch (e) {}
+  hmLoadStripe().catch(function () {});
+  if (first) ['https://checkout.stripe.com', 'https://api.stripe.com', 'https://m.stripe.network'].forEach(function (h) {
+    const l = document.createElement('link');
+    l.rel = 'preconnect'; l.href = h; l.crossOrigin = 'anonymous';
+    document.head.appendChild(l);
+  });
+}
+
 function ProBuyButton({ plan, onClick }) {
+  React.useEffect(hmPayPrep, []);
   return (
     <button onClick={onClick} className="pro-buy"
       style={{ width: '100%', background: 'linear-gradient(135deg,#a8801a,#6d4f08)', border: 'none', color: '#fff', padding: '16px', borderRadius: 14, fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'Plus Jakarta Sans,sans-serif', marginBottom: 8, boxShadow: '0 6px 22px rgba(168,128,26,0.4), 0 1px 0 rgba(255,255,255,0.22) inset' }}>
