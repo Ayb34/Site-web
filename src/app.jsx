@@ -111,9 +111,61 @@ try {
    Rangé dans users/{uid}.funnel (compteurs + horodatage de la 1re fois).
    Un visiteur non connecté est mis en attente dans le navigateur et versé sur
    son compte à la connexion. Lecture : scripts/funnel-stats.js. */
+/* ═══ Étapes anonymes (25/12/2026) ═══
+   L'entonnoir ci-dessous n'existe que pour les comptes. Ici, un total par jour et
+   par étape (api/etape.js), sans identifiant ni lien avec le compte, pour voir où
+   s'arrêtent ceux qui n'en créent pas. Une fois par appareil et par étape, et
+   seulement les appareils NOUVEAUX : ceux qui avaient déjà des données fausseraient
+   le parcours. Ni robots, ni aperçu de l'app dans un navigateur. */
+const HM_ETAPE_KEY = 'hm_etapes_v1';
+const hmEtapeOn = (function () {
+  try {
+    if (HM_NATIVE && !HM_CAP) return false;
+    if (/bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(navigator.userAgent)) return false;
+    const v = localStorage.getItem(HM_ETAPE_KEY);
+    if (v) return !JSON.parse(v).ancien;
+    const ancien = Object.keys(localStorage).some(function (k) { return /^(hm_|quiz_score_|blindtest_)/.test(k); });
+    localStorage.setItem(HM_ETAPE_KEY, ancien ? '{"ancien":1}' : '{}');
+    return !ancien;
+  } catch (e) { return false; }
+})();
+let hmEtapeFile = [];
+let hmEtapeMinuteur = null;
+function hmEtape(nom) {
+  if (!hmEtapeOn) return;
+  try {
+    const vu = JSON.parse(localStorage.getItem(HM_ETAPE_KEY) || '{}');
+    if (vu[nom]) return;
+    vu[nom] = 1;
+    localStorage.setItem(HM_ETAPE_KEY, JSON.stringify(vu));
+  } catch (e) { return; }
+  hmEtapeFile.push(nom);
+  clearTimeout(hmEtapeMinuteur);
+  hmEtapeMinuteur = setTimeout(hmEtapeEnvoi, 1500);
+}
+function hmEtapeEnvoi() {
+  if (!hmEtapeFile.length) return;
+  const e = hmEtapeFile;
+  hmEtapeFile = [];
+  // text/plain : pas de requête préalable (CORS) depuis l'app.
+  try {
+    fetch(HM_API + '/api/etape', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ p: HM_CAP ? 'app' : 'site', e: e }) }).catch(function () {});
+  } catch (x) {}
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') hmEtapeEnvoi(); });
+// Étapes lues dans l'entonnoir : rien à ajouter là où il est déjà appelé.
+const HM_ETAPE_DE = [
+  [/^onb_commencer$/, 'onb_debut'],
+  [/^onb_programme-ok$/, 'onb_fin'],
+  [/^(video_clic|onb_video)/, 'video'],
+  [/^(pwc_|clic_(?!carte-|paiement-|pw-carte))/, 'offre_clic'],
+  [/^pw_ok_essai/, 'essai'],
+];
+
 var hmFunnelLast = 'inconnu';
 function hmFunnel(evt, src) {
   var key = (evt + (src ? '_' + src : '')).replace(/[^a-z0-9_-]/gi, '_').slice(0, 40);
+  HM_ETAPE_DE.forEach(function (x) { if (x[0].test(key)) hmEtape(x[1]); });
   if (evt === 'vue' && src) hmFunnelLast = src;
   var u = window._auth && window._auth.currentUser;
   if (!u || !window._db) {
@@ -7091,6 +7143,7 @@ function PolitiqueConfidentialitePage({ navigate }) {
         <li style={LS.li}><strong>Compte :</strong> adresse email, identifiant unique (UID généré par Firebase), et votre prénom ou nom si vous l'indiquez ou si Google ou Apple nous le transmet</li>
         <li style={LS.li}><strong>Progression :</strong> mots appris, sourates, scores, invocations, série, objectif choisi et réglage du rappel. Elle est gardée sur votre appareil et, une fois connecté, sur votre compte, pour la retrouver partout</li>
         <li style={LS.li}><strong>Utilisation :</strong> écrans ouverts et étapes franchies, comptés sur votre compte{HM_NATIVE ? '' : ', et lien ou publicité par lequel vous êtes arrivé'}</li>
+        <li style={LS.li}><strong>Mesure anonyme :</strong> nombre d'appareils qui atteignent chaque étape (ouverture, première leçon, offre). C'est un total par jour, sans identifiant ni lien avec vous ou votre compte</li>
         <li style={LS.li}><strong>Paiement :</strong> {HM_NATIVE ? 'géré intégralement par Apple. Nous recevons seulement l’état de votre abonnement (formule et dates), jamais vos données bancaires' : 'géré intégralement par Stripe (et PayPal si vous le choisissez) — nous ne stockons aucune donnée bancaire. Le pays de connexion, déduit de l’adresse IP, sert à afficher le bon prix et reste attaché au paiement'}</li>
       </ul>
       <p style={LS.p}>
@@ -8113,6 +8166,7 @@ function hmOfferDue() {
 /* Appelé à chaque fois que l'offre s'affiche, demandée ou non : celui qui vient
    de la voir en touchant une sourate Pro ne la revoit pas dix secondes après. */
 function hmOfferSeen() {
+  hmEtape('offre_vue');
   const o = hmOfferState(), now = Date.now();
   try { localStorage.setItem(HM_OFFER_KEY, JSON.stringify({ first: o.first || now, last: now, day: hmDay(0), n: (o.n || 0) + 1 })); } catch (e) {}
 }
@@ -8872,6 +8926,7 @@ function ComprendrePage({ navigate }) {
 
   // ── enregistre résultat d'une partie ──
   function commitResult(res) {
+    hmEtape('lecon_finie');
     const next = JSON.parse(JSON.stringify(st));
     // streak
     const today = cmpTodayStr();
@@ -9263,6 +9318,7 @@ function CmpDiscover({ sourate, playAyah, audioRef, onPlay, onBack, preview }) {
   const [tapped, setTapped] = React.useState(-1);
   const autoRef = React.useRef(false);
   React.useEffect(function () { autoRef.current = auto; }, [auto]);
+  React.useEffect(function () { hmEtape('lecon_ouverte'); }, []);
   const ayah = sourate.ayahs[ai];
   const total = sourate.ayahs.length;
   const last = ai >= total - 1;
@@ -12709,6 +12765,7 @@ function AppPaywall({ src: srcNow, from: fromNow, initialPlan, auto, onClose, on
 }
 
 function App() {
+  React.useEffect(function () { hmEtape('ouvre'); }, []);
   const [page, setPage] = React.useState(function () {
     // Stripe redirect with ?payment=success
     if (new URLSearchParams(window.location.search).get('payment') === 'success') {
@@ -13024,6 +13081,7 @@ function App() {
       if (res && res.user && res.additionalUserInfo && res.additionalUserInfo.isNewUser) {
         if (window.hmPixel) window.hmPixel.track('CompleteRegistration');
         hmSendWelcomeEmail();
+        hmEtape('compte');
       }
     }).catch(function () {});
   }, []);
@@ -13132,7 +13190,7 @@ function App() {
       /* Bienvenue par Brevo, pour toutes les inscriptions (e-mail ET Google).
          L'ancien envoi EmailJS ne partait qu'aux inscriptions par e-mail et
          annonçait encore l'essai. Le serveur refuse les doublons. */
-      if (type === 'signup') hmSendWelcomeEmail();
+      if (type === 'signup') { hmSendWelcomeEmail(); hmEtape('compte'); }
       if (pendingCheckout) {
         if (HM_NATIVE) { setPaywall(Object.assign({ auto: true }, pendingPay)); setPendingPay(null); }
         else setQuickCheckoutMethod(pendingCheckout);
