@@ -9806,6 +9806,7 @@ function CmpRappelAsk({ rappel, onRappel }) {
 }
 
 function CmpResult({ guest, res, sourate, st, pct, quranPct, maxQuranPct, sourates, mastered, lvl, isPro, onReplay, onHub, onPro, onNext, rappel, onRappel }) {
+  useStoreTick();
   const { openPaywall } = useAuth();
   const GOLD = '#e6c84a';
   const GREEN = '#4ade80';
@@ -10453,6 +10454,7 @@ function InvocationsPage({ navigate, invId }) {
 }
 
 function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
+  useStoreTick();
   const GOLD = '#e6c84a';
   const items = data.items;
   const free = items.filter(function (x) { return x.free; });
@@ -10519,6 +10521,7 @@ function InvHub({ data, st, isPro, onOpen, onPro, onBack }) {
 
 const INV_LEVELS = [['Lire', 0], ['Moitié cachée', 1], ['Tout caché', 2]];
 function InvDetail({ item, locked, learned, guest, onLearned, onPro, onBack, onNext, nextTitle }) {
+  useStoreTick();
   const GOLD = '#e6c84a';
   const [cur, setCur] = React.useState(-1);
   const [level, setLevel] = React.useState(0);
@@ -12863,6 +12866,11 @@ function App() {
     HM_STORE.status = null;
     HM_STORE.uid = user ? user.uid : '';
     setProLocal('');
+    if (user === null) {
+      // Sans compte (1.0.4) : l'offre arrive dès la 1re leçon finie, ses prix sont déjà prêts.
+      const t = setTimeout(function () { hmStoreLoad(); }, 2000);
+      return function () { clearTimeout(t); };
+    }
     if (!user) return;
     const uid = user.uid;
     Promise.all([hmStoreLoad(uid), hmStatusLoad(uid)]).then(function (r) {
