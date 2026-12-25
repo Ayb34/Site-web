@@ -60,9 +60,10 @@ async function prevenirPaiementRefuse(ref, uid, incident) {
   try {
     const u = await admin.auth().getUser(uid);
     const mail = (u.email || '').toLowerCase();
-    /* Relais « Masquer mon adresse » : Apple rejette nos envois tant que le
-       domaine n'est pas déclaré dans le compte développeur. */
-    if (!mail || /privaterelay\.appleid\.com$|^review@heritage-musulman\.com$/.test(mail)) {
+    /* Les relais « Masquer mon adresse » (privaterelay.appleid.com) sont joignables
+       depuis le 25/12/2026 : domaine et contact@ déclarés chez Apple (Services ›
+       Sign in with Apple for Email Communication). */
+    if (!mail || /^review@heritage-musulman\.com$/.test(mail)) {
       console.log('RC paiement refusé, pas d’adresse joignable', uid);
       return;
     }
