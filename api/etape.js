@@ -17,6 +17,21 @@ if (!admin.apps.length) {
   });
 }
 
+/* Seulement le site et l'app, et pas plus de 20 envois par minute depuis une même
+   connexion (un appareil en fait 5 ou 6 en tout) : sans cela, une boucle posée par
+   n'importe qui fausserait les totaux et userait le quota d'écritures de Firestore.
+   L'adresse ne sert qu'à compter, en mémoire, jamais enregistrée. */
+const ORIGINES = ['https://heritage-musulman.com', 'https://www.heritage-musulman.com', 'capacitor://localhost', 'https://localhost'];
+const vus = new Map();
+function trop(ip) {
+  const minute = Math.floor(Date.now() / 60000);
+  if (vus.size > 5000) vus.clear();
+  const v = vus.get(ip);
+  if (!v || v.m !== minute) { vus.set(ip, { m: minute, n: 1 }); return false; }
+  v.n += 1;
+  return v.n > 20;
+}
+
 const ETAPES = ['ouvre', 'onb_debut', 'onb_fin', 'video', 'lecon_ouverte', 'lecon_finie', 'offre_vue', 'offre_clic', 'compte', 'essai'];
 
 module.exports = async (req, res) => {
@@ -27,6 +42,10 @@ module.exports = async (req, res) => {
 
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const h = req.headers || {};
+  if (!ORIGINES.includes(h.origin)) return res.status(403).json({ error: 'Origine refusée' });
+  if (trop(String(h['x-forwarded-for'] || '').split(',')[0].trim())) return res.status(429).json({ error: 'Trop d’envois' });
 
   let corps = req.body;
   if (typeof corps === 'string') { try { corps = JSON.parse(corps); } catch (e) { corps = null; } }

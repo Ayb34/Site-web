@@ -10234,9 +10234,12 @@ function hmVideosNow() {
 function hmVideoOfferte(id) {
   return hmVideosNow().some(function (v) { return v.offert === true && v.type === 'invocation' && v.id === id; });
 }
-/* Vidéos du moment, prêtes à afficher : titre, phrase, page à ouvrir. */
+/* Vidéos du moment, prêtes à afficher : titre, phrase, page à ouvrir. Rien tant
+   que tout n'est pas chargé : la carte arrive entière, elle ne grandit pas. */
 function useVideos(max) {
-  const [, setN] = React.useState(0);
+  const [pret, setPret] = React.useState(function () {
+    return !!hmVidCache && hmVideosNow().every(function (v) { return v.type === 'invocation' ? !!invDataCache : !!cmpDataCache; });
+  });
   React.useEffect(function () {
     let on = true;
     hmVideosLoad().then(function () {
@@ -10245,9 +10248,10 @@ function useVideos(max) {
         now.some(function (v) { return v.type === 'invocation'; }) ? invLoadData().catch(function () {}) : null,
         now.some(function (v) { return v.type === 'sourate'; }) ? cmpLoadData().catch(function () {}) : null,
       ]);
-    }).then(function () { if (on) setN(function (n) { return n + 1; }); });
+    }).then(function () { if (on) setPret(true); });
     return function () { on = false; };
   }, []);
+  if (!pret) return [];
   return hmVideosNow().map(function (v) {
     if (v.type === 'invocation') {
       const it = invDataCache && invDataCache.items.find(function (x) { return x.id === v.id; });
@@ -10355,8 +10359,8 @@ function InvocationsPage({ navigate, invId }) {
   const [gate, setGate] = React.useState(false);
   React.useEffect(function () {
     let off = false;
-    // Les vidéos d'abord : elles disent si l'invocation est offerte en ce moment.
-    hmVideosLoad().then(invLoadData).then(function (d) { if (!off) setData(Object.assign({}, d)); }).catch(function () { if (!off) setErr(true); });
+    // Avec les vidéos du moment : elles disent si l'invocation est offerte en ce moment.
+    Promise.all([invLoadData(), hmVideosLoad()]).then(function (r) { if (!off) setData(r[0]); }).catch(function () { if (!off) setErr(true); });
     return function () { off = true; };
   }, []);
   React.useEffect(function () { hmFunnel('vue', invId ? 'inv-' + invId : 'invocations'); }, [invId]);
@@ -12378,7 +12382,7 @@ function useStoreTick() {
   }, []);
 }
 /* « 1er janvier », pas « 1 janvier » : le navigateur ne le fait pas seul. */
-function hmPremier(s) { return s.replace(/(^|\s)1 (?=\D)/, '$11er '); }
+function hmPremier(s) { return s.replace(/(^|\s)1 (?=\D)/, function (m, avant) { return avant + '1er '; }); }
 function hmDateFr(d, week) { return hmPremier(d.toLocaleDateString('fr-FR', week ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' })); }
 
 /* Bandeau « ton paiement n'est pas passé » (app). Du 10 au 23/12, 13 essais
