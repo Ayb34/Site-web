@@ -8170,6 +8170,30 @@ function hmOfferSeen() {
   const o = hmOfferState(), now = Date.now();
   try { localStorage.setItem(HM_OFFER_KEY, JSON.stringify({ first: o.first || now, last: now, day: hmDay(0), n: (o.n || 0) + 1 })); } catch (e) {}
 }
+/* Note App Store (app, 1.0.4). 13 avis pour 3 164 téléchargements au 25/12, alors
+   qu'Apple classe aussi les apps d'après leurs avis. On la propose sur une réussite,
+   à ceux qui reviennent : 3e jour réussi (2e avec Pro). Ce jour-là, elle prend la
+   place de l'offre automatique, une seule fois ; jamais les deux ensemble. Au plus
+   tous les 60 jours, et iOS décide seul de l'afficher (3 fois par an). */
+const HM_NOTE_KEY = 'hm_reussites_v1';
+function hmReussite() {
+  const j = hmRead(HM_NOTE_KEY, []), d = hmDay(0);
+  if (j.indexOf(d) >= 0) return;
+  try { localStorage.setItem(HM_NOTE_KEY, JSON.stringify(j.concat(d).slice(-10))); } catch (e) {}
+}
+function hmNoteDue(isPro) {
+  if (!HM_NATIVE || !(window.HMNative && window.HMNative.requestReview)) return false;
+  let last = 0;
+  try { last = +localStorage.getItem('hm_review_ask_v1') || 0; } catch (e) {}
+  if (Date.now() - last < 60 * 86400000) return false;
+  const jours = Math.max(hmRead(HM_NOTE_KEY, []).length, Object.keys(cmpLoad().days || {}).length);
+  return jours >= (isPro ? 2 : 3);
+}
+function hmNoteAsk(ms) {
+  try { localStorage.setItem('hm_review_ask_v1', String(Date.now())); } catch (e) {}
+  hmFunnel('note', 'demande');
+  return setTimeout(function () { window.HMNative.requestReview(); }, ms);
+}
 /* L'offre en une ligne, partout la même : l'essai si la personne y a droit,
    sinon le vrai prix. Dans l'app, c'est celui de l'App Store (jamais du site). */
 function hmOfferLine() {
@@ -9815,9 +9839,11 @@ function CmpResult({ guest, res, sourate, st, pct, quranPct, maxQuranPct, sourat
      résultat : dès la 1re leçon, puis selon la cadence de hmOfferDue (une fois
      par jour au plus). Fermer suffit. */
   React.useEffect(function () {
+    if (res && res.scorePct >= 80) hmReussite();
     if (isPro) return;
     hmFunnel('vue', 'carte-resultat');
     if ((st.plays || 0) < 1 || !hmOfferDue()) return;
+    if (res && res.scorePct >= 80 && hmNoteDue(false)) return; // ce jour-là, la note (effet suivant)
     const src = hmOfferState().n ? 'auto-jour' : 'auto-1re-partie';
     var t = setTimeout(function () {
       if (HM_NATIVE) { hmFunnel('vue', src); openPaywall(src); }
@@ -9825,20 +9851,10 @@ function CmpResult({ guest, res, sourate, st, pct, quranPct, maxQuranPct, sourat
     }, 1800);
     return function () { clearTimeout(t); };
   }, []);
-  /* App : note App Store proposée après une partie réussie (≥ 80 %), à partir
-     de la 3e partie, au plus une fois tous les 60 jours. iOS décide seul de
-     l'afficher. Jamais le jour où l'offre s'ouvre d'elle-même. */
+  /* App : note App Store après une partie réussie (hmNoteDue). */
   React.useEffect(function () {
-    if (!HM_NATIVE || !res || res.scorePct < 80 || (st.plays || 0) < 3) return;
-    if (!(window.HMNative && window.HMNative.requestReview)) return;
-    var now = Date.now(), last = 0, offre = 0;
-    try { last = +localStorage.getItem('hm_review_ask_v1') || 0; offre = hmOfferState().last || 0; } catch (e) {}
-    // Jamais le même jour que l'offre : ni juste avant (elle est due), ni juste après.
-    if (now - last < 60 * 86400000 || now - offre < 3600000 || (!isPro && hmOfferDue())) return;
-    var t = setTimeout(function () {
-      try { localStorage.setItem('hm_review_ask_v1', String(Date.now())); } catch (e) {}
-      window.HMNative.requestReview();
-    }, 2500);
+    if (!res || res.scorePct < 80 || !hmNoteDue(isPro)) return;
+    const t = hmNoteAsk(2500);
     return function () { clearTimeout(t); };
   }, []);
   if (!res) { return <div style={{ padding: 100, textAlign: 'center', color: '#f0ede6' }}>—</div>; }
@@ -10404,7 +10420,10 @@ function InvocationsPage({ navigate, invId }) {
     if (on) next.learned[id] = Date.now(); else delete next.learned[id];
     setSt(next);
     invSave(next, user);
-    if (on) { hmFunnel('inv_appris', id); setOffer(true); }
+    if (!on) return;
+    hmFunnel('inv_appris', id);
+    hmReussite();
+    if (hmNoteDue(isPro)) hmNoteAsk(1500); else setOffer(true);
   }
 
   const shell = function (children) {
@@ -11291,6 +11310,7 @@ function AppProfile({ navigate }) {
         <button className="app-inline" onClick={function () { navigate('cgu'); }}>Conditions</button>
         <button className="app-inline" onClick={function () { navigate('confidentialite'); }}>Confidentialité</button>
         <button className="app-inline" onClick={function () { navigate('mentions-legales'); }}>Mentions légales</button>
+        {HM_NATIVE && <button className="app-inline" onClick={function () { hmFunnel('note', 'profil'); window.open('https://apps.apple.com/app/id6838236820?action=write-review', '_blank'); }}>Noter l’app</button>}
         <button className="app-inline" onClick={logout}>Se déconnecter</button>
       </div>
       <DeleteAccountBlock navigate={navigate} />
